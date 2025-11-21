@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyastis"
+dynamic = ["version"]
+description = "Python package for chromosome structure analysis"
+readme = "README.md"
+requires-python = ">=3.9,<3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "Your Name", email = "your.email@example.com"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+]
+
+dependencies = [
+    "cooler",
+    "pastis @ git+https://github.com/hiclib/pastis.git",
+    "pymol-open-source",
+    "click",
+    "cloup",
+    "pandas",
+    "numpy",
+    "scipy", 
+    "iced",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "black",
+    "flake8",
+    "mypy",
+    "ipython",
+]
+
+[project.scripts]
+pyastis = "pyastis.cli:cli"
+
+[tool.setuptools.dynamic]
+version = {attr = "pyastis.version.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pyastis = ["py.typed"]
