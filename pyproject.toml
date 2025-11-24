@@ -28,6 +28,7 @@ dependencies = [
     "click",
     "cloup",
     "pandas",
+    "pyranges",
     "numpy",
     "scipy", 
     "iced",

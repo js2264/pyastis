@@ -1,11 +1,11 @@
-"""Run command for executing the Pastis 3D structure inference pipeline."""
+"""Model 3D structure by executing the Pastis 3D structure inference pipeline."""
 
 from pathlib import Path
 
 import cloup
 import click
 
-from ..pastis import build_3d_structure
+from ..pastis3d import build_3d_structure
 
 
 @cloup.command()
@@ -59,7 +59,7 @@ from ..pastis import build_3d_structure
     is_flag=True,
     help="Suppress progress messages",
 )
-def run(
+def model(
     matrix_file,
     bed_file,
     output_prefix,
@@ -110,7 +110,7 @@ def run(
             )
 
     # Run the complete pipeline
-    final_pdb = build_3d_structure(
+    coordinates = build_3d_structure(
         matrix_file=Path(matrix_file),
         bed_file=Path(bed_file),
         output_prefix=output_prefix,
@@ -124,7 +124,5 @@ def run(
     )
 
     if verbose:
-        click.echo(f"\n✅ Pipeline completed successfully!")
-        click.echo(f"Final multi-chain PDB file: {final_pdb}")
-        click.echo(f"\nYou can visualize the structure with PyMOL:")
-        click.echo(f"  pymol {final_pdb}")
+        click.echo(f"\n✅ Pastis modeling completed successfully!")
+        click.echo(f"Final 3D coordinates file: {coordinates}")

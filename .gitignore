@@ -26,10 +26,8 @@ htmlcov/
 data/
 output/
 results/
+*.bed
 *.pdb
 *.pse
 *.txt
-contacts.txt
-regions.bed
 *.log
-
