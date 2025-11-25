@@ -45,7 +45,7 @@ pyastis pipeline data/7E45DD.mcool out -R chrXVI:1-600000 -r 2000 --seed 1
 pyastis pipeline data/7E45DD.mcool out -r 16000 --mds-only
 
 # With annotations
-pyastis pipeline data/7E45DD.mcool out -R chrXVI:1-600000 -r 16000 --seed 1 --mds-only --annotation-bed data/S288c_centromeres.bed
+pyastis pipeline data/7E45DD.mcool out -R chrXVI:1-600000 -r 16000 --method poisson --seed 1 --annotation-bed data/S288c_centromeres.bed
 ```
 
 ### Individual commands
@@ -55,11 +55,15 @@ For more control, run steps separately:
 ```bash
 # Whole genome
 pyastis parse data/7E45DD.mcool -r 16000 -o pre
-pyastis model pre.matrix.txt pre.bins.bed out --seed 1
-pyastis convert out.nb.txt pre.bins.bed out.nb.pdb
+pyastis model pre.matrix.txt pre.bins.bed out --method poisson --seed 1
+pyastis convert out.poisson.txt pre.bins.bed out.poisson
+
+pyastis model pre.matrix.txt pre.bins.bed out --method negative_binomial --seed 1
+pyastis convert out.nb.txt pre.bins.bed out.nb
 
 # Specific loci 
-pyastis parse data/7E45DD.mcool -R chrXVI:1-600000 -r 2000 -o pre
-pyastis model pre.matrix.txt pre.bins.bed out --seed 1
-pyastis convert out.nb.txt pre.bins.bed out.nb.pdb
+pyastis parse data/7E45DD.mcool -R chrXVI:1-600000 -r 16000 -o pre
+pyastis model pre.matrix.txt pre.bins.bed out --method poisson --seed 1
+pyastis convert out.poisson.txt pre.bins.bed out.poisson
 ```
+

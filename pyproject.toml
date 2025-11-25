@@ -8,9 +8,9 @@ dynamic = ["version"]
 description = "Python package for chromosome structure analysis"
 readme = "README.md"
 requires-python = ">=3.9,<3.11"
-license = {text = "MIT"}
+license = {text = "CC BY-NC 4.0"}
 authors = [
-    {name = "Your Name", email = "your.email@example.com"}
+    {name = "Jacques Serizay", email = "jacques.serizay@pasteur.fr"}
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -35,14 +35,49 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = [
+test = [
+    "coverage[toml]",
+    "isort",
+    "python-dotenv",
     "pytest",
     "pytest-cov",
-    "black",
-    "flake8",
-    "mypy",
-    "ipython",
+    "pytest-order",
+    "ruff",
 ]
+docs = [
+    'autodoc',
+    'sphinx-autoapi',
+    "autodocsumm",
+    "sphinxcontrib-napoleon",
+    "m2r",
+    "recommonmark",
+    "Sphinx>=1.6",
+    "sphinx-autobuild",
+    "sphinx-click",
+    "furo",
+    "pydata-sphinx-theme",
+    "sphinx-rtd-theme",
+    "myst-parser",
+    "nbsphinx",
+    "lxml[html_clean]",
+]
+dev = [
+    "pyastis[test]",
+    "python-semantic-release",
+    "pre-commit",
+    "pylint",
+    "mypy",
+    "black",
+    "ruff",
+    "twine",
+    "ipython"
+]
+
+[project.urls]
+homepage = "https://js2264.github.io/pyastis"
+documentation = "https://js2264.github.io/pyastis"
+repository = "https://github.com/js2264/pyastis"
+changelog = "https://github.com/js2264/pyastis/blob/devel/CHANGES.md"
 
 [project.scripts]
 pyastis = "pyastis.cli:cli"
@@ -55,3 +90,39 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 pyastis = ["py.typed"]
+
+[tool.black]
+line-length = 130
+target-version = ['py39']
+
+[tool.ruff]
+line-length = 130
+src = ["src"]
+exclude = [
+    "bench/*",
+    ".venv",
+    "__main__.py",
+]
+lint.ignore = ["E402", "I001", "B008", "B006"]
+lint.extend-select = [
+    "B",  # bugbear
+    "E",  # style errors
+    "F",  # pyflakes
+    "I",  # isort
+    "RUF", # ruff-specific rules
+    # "UP", # pyupgrade
+    "W",  # style  warnings
+]
+lint.isort.known-first-party = ["pyastis"]
+
+[tool.coverage.run]
+source = ["pyastis"]
+
+omit = []
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "return NotImplemented",
+    "raise NotImplementedError"
+]
