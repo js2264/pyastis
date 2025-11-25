@@ -11,8 +11,6 @@ from iced import io
 from pastis.optimization import mds
 from pastis import dispersion
 from pastis.optimization import negative_binomial_structure
-from pyastis.utils import mark_telomeres
-from pyastis.utils import coordinates_to_pdb
 
 
 def load_contact_data(
@@ -79,17 +77,14 @@ def normalize_contacts(
         verbose: Whether to print progress messages
 
     Returns:
-        Tuple of (normalized matrix, bias vector)
+        Tuple of (filtered counts, normalized matrix, bias vector)
     """
     if verbose:
         print("Filtering low-count bins and normalizing with ICE...")
 
-    # Filter low-count bins
     counts_filtered = iced.filter.filter_low_counts(
         counts, percentage=percentage_to_filter, sparsity=False
     )
-
-    # ICE normalization
     normed, bias = iced.normalization.ICE_normalization(
         counts_filtered, max_iter=max_ice_iter, output_bias=True
     )
@@ -98,7 +93,6 @@ def normalize_contacts(
 
 
 def estimate_mds_structure(
-    counts: sparse.coo_matrix,
     normed: sparse.coo_matrix,
     seed: int = 0,
     verbose: bool = True,
@@ -107,7 +101,6 @@ def estimate_mds_structure(
     Estimate initial 3D structure using MDS (Multidimensional Scaling).
 
     Args:
-        counts: Original contact matrix
         normed: Normalized contact matrix
         seed: Random seed for reproducibility
         verbose: Whether to print progress messages
@@ -115,16 +108,10 @@ def estimate_mds_structure(
     Returns:
         3D coordinates array (n_bins x 3) with MDS estimate
     """
-    # Initialize random state
-    random_state = np.random.RandomState(seed)
-
-    # Estimate initial structure using MDS
     if verbose:
         print("Computing initial MDS estimate...")
 
-    X_mds = mds.estimate_X(normed, random_state=random_state)
-
-    return X_mds
+    return mds.estimate_X(normed, random_state=np.random.RandomState(seed))
 
 
 def NB_refine(
@@ -151,7 +138,6 @@ def NB_refine(
     Returns:
         3D coordinates array (n_bins x 3) refined with negative binomial model
     """
-    # Estimate constant dispersion parameters
     if verbose:
         print("Estimating dispersion parameters...")
 
@@ -161,63 +147,47 @@ def NB_refine(
     )
     dispersion_.fit(mean, variance, sample_weights=(weights**0.5))
 
-    # Perform negative binomial 3D structure inference
     if verbose:
         print("Estimating 3D structure using negative binomial model...")
 
-    counts_coo = counts.tocoo()
-    if mds_coordinates is not None:
-        ini = mds_coordinates.flatten()
-    else:
-        ini = None
-
     X_nb = negative_binomial_structure.estimate_X(
-        counts_coo,
+        counts.tocoo(),
         alpha,
         beta,
         bias=bias,
         lengths=lengths,
         dispersion=dispersion_,
         use_zero_entries=True,
-        ini=ini,
+        ini=mds_coordinates.flatten() if mds_coordinates is not None else None,
     )
 
-    # Remove beads that were not inferred (have no contacts)
-    mask = (
-        np.array(counts.sum(axis=0)).flatten() + np.array(counts.sum(axis=1)).flatten()
-        == 0
-    )
-    mask = mask.flatten()
-    X_nb_mask = X_nb.copy()
-    X_nb_mask[mask] = np.nan
+    # Mask beads with no contacts
+    mask = (np.array(counts.sum(axis=0) + counts.sum(axis=1)) == 0).flatten()
+    X_nb[mask] = np.nan
 
-    return X_nb_mask
+    return X_nb
 
 
 def save_coordinates_to_text(
     coordinates: np.ndarray, output_file: Path, verbose: bool = True
 ) -> Path:
     """
-    Save 3D coordinates to text file only.
+    Save 3D coordinates to text file.
 
     Args:
         coordinates: 3D coordinates array (n_bins x 3)
-        output_file: Output file path (without extension)
+        output_file: Output file path
         verbose: Whether to print progress messages
 
     Returns:
         Path to the generated text file
     """
-    # Ensure output directory exists
     output_file.parent.mkdir(parents=True, exist_ok=True)
-
-    # Save coordinates to text file
-    txt_output = str(output_file)
-    np.savetxt(txt_output, coordinates)
+    np.savetxt(output_file, coordinates)
     if verbose:
-        print(f"Saved coordinates to {txt_output}")
+        print(f"Saved coordinates to {output_file}")
 
-    return Path(txt_output)
+    return output_file
 
 
 def build_3d_structure(
@@ -252,20 +222,15 @@ def build_3d_structure(
     """
     output_file = Path(output_prefix)
 
-    # Load contact data
     counts, lengths = load_contact_data(matrix_file, bed_file, verbose)
-
-    # Normalize contacts
     counts_filtered, normed, bias = normalize_contacts(
         counts, percentage_to_filter, max_ice_iter, verbose
     )
 
-    # Estimate initial MDS structure
-    coordinates_mds = estimate_mds_structure(counts_filtered, normed, seed, verbose)
+    coordinates_mds = estimate_mds_structure(normed, seed, verbose)
     coordinates_mds_file = output_file.with_suffix(".mds.txt")
     save_coordinates_to_text(coordinates_mds, coordinates_mds_file, verbose)
 
-    # Refine with negative binomial model
     if not mds_only:
         coordinates_nb = NB_refine(
             counts_filtered, coordinates_mds, lengths, bias, alpha, beta, verbose
@@ -273,5 +238,5 @@ def build_3d_structure(
         coordinates_nb_file = output_file.with_suffix(".nb.txt")
         save_coordinates_to_text(coordinates_nb, coordinates_nb_file, verbose)
         return coordinates_mds_file, coordinates_nb_file
-    else:
-        return coordinates_mds_file, None
+
+    return coordinates_mds_file, None
