@@ -22,8 +22,8 @@ classifiers = [
 ]
 
 dependencies = [
-    "cooler",
     "pastis @ git+https://github.com/hiclib/pastis.git",
+    "cooler",
     "pymol-open-source",
     "click",
     "cloup",

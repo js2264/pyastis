@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+type: software
+title: pyastis
+message: >-
+  Please cite this software using the metadata from "preferred-citation".
+abstract: >-
+  pyastis is a Python library for generating 3D chromosome structures 
+  from Hi-C data using the PASTIS algorithm.
+license: "CC-BY-NC-4.0"
+url: "https://js2264.github.io/pyastis"
+repository-code: "https://github.com/js2264/pyastis"
+keywords:
+  - genomics
+  - epigenomics
+  - bioinformatics
+  - matrix
+  - sparse
+authors:
+  - given-names: Jacques
+    family-names: Serizay
+    orcid: "https://orcid.org/0000-0002-4295-0624"
+preferred-citation:
+  type: software
+  title: "pyastis: a Python library for generating 3D chromosome structures from Hi-C data using the PASTIS algorithm"
+  authors:
+  - given-names: Jacques
+    family-names: Serizay
+    orcid: "https://orcid.org/0000-0002-4295-0624"
