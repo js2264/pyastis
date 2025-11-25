@@ -28,30 +28,27 @@ pip install git+https://github.com/js2264/pyastis.git[dev]
 pip install -e ".[dev]"
 ```
 
-## Dependencies
-
-- `cooler`: For working with Hi-C data
-- `pastis`: Chromosome structure reconstruction (from https://github.com/hiclib/pastis)
-- `pymo`: Molecular modeling utilities
-
 ## Usage
 
-### Pipeline command (recommended)
+### Pipeline command
 
 Complete workflow in a single command:
 
 ```bash
 # Whole genome
-pyastis pipeline data/7E45DD.mcool out -r 16000 --seed 1
+pyastis pipeline data/7E45DD.cool out --seed 1
+
+# Specific resolution
+pyastis pipeline data/7E45DD.mcool out --seed 1 -r 16000
 
 # Specific region
-pyastis pipeline data/7E45DD.mcool out -R chrXVI:1-600000 -r 2000 --seed 1
+pyastis pipeline data/7E45DD.mcool out --seed 1 -r 16000 -R chrXVI:1-600000 
 
 # MDS-only (faster)
 pyastis pipeline data/7E45DD.mcool out -r 16000 --mds-only
 
-# With annotations
-pyastis pipeline data/7E45DD.mcool out -R chrXVI:1-600000 -r 16000 --method poisson --seed 1 --annotations data/S288c_centromeres.bed
+# Using Poisson modeling and annotating centromeres in the output PDB
+pyastis pipeline data/7E45DD.mcool out --seed 1 -r 16000 -R chrXVI:1-600000 --method poisson --annotations data/S288c_centromeres.bed
 ```
 
 ### Individual commands
