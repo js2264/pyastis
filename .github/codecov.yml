@@ -1,6 +1,6 @@
 codecov:
   notify:
-    require_ci_to_pass: yes
+    require_ci_to_pass: no
 
 coverage:
   precision: 2
@@ -12,7 +12,5 @@ coverage:
       default:
         target: 90%
         threshold: 1%
-    patch: no
-    changes: no
-
-comment: off
+    patch: true
+    changes: true
