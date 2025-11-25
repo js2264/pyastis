@@ -7,9 +7,9 @@ import os
 import cloup
 import click
 
-from pyastis.cli.parse import parse
-from pyastis.cli.model import model
-from pyastis.cli.convert import convert
+from .parse import parse
+from .model import model
+from .convert import convert
 
 
 @cloup.command()
@@ -65,6 +65,12 @@ from pyastis.cli.convert import convert
     help="Random seed for reproducibility (default: 0)",
 )
 @cloup.option(
+    "--method",
+    type=cloup.Choice(["poisson", "negative_binomial"]),
+    default="negative_binomial",
+    help="Statistical model to use for structure inference (default: negative_binomial)",
+)
+@cloup.option(
     "--mds-only",
     "-m",
     is_flag=True,
@@ -98,6 +104,7 @@ def pipeline(
     beta,
     max_ice_iter,
     seed,
+    method,
     mds_only,
     annotation_bed,
     keep_intermediate,
@@ -113,14 +120,15 @@ def pipeline(
     This pipeline performs:
 
         1. Parse cool file to extract matrix and bins
-        2. Model 3D structure using MDS (and optionally negative binomial refinement)
+        2. Model 3D structure using MDS (and optionally statistical refinement)
         3. Convert coordinates to PDB with multi-chain structure
 
     Output files:
 
         <output_prefix>.mds.pdb: PDB from MDS coordinates
-        <output_prefix>.nb.pdb: PDB from refined coordinates (if not --mds-only)
+        <output_prefix>.<method>.pdb: PDB from refined coordinates (if not --mds-only)
 
+    Use --method to choose between 'poisson' or 'negative_binomial' statistical models.
     Use --keep-intermediate to preserve matrix.txt, bins.bed, and coordinate files.
     """
     verbose = not quiet
@@ -133,7 +141,8 @@ def pipeline(
             click.echo(f"  Region: {region}")
         if resolution:
             click.echo(f"  Resolution: {resolution}")
-        mode = "MDS-only" if mds_only else "MDS + negative binomial"
+        click.echo(f"  Method: {method}")
+        mode = "MDS-only" if mds_only else f"MDS + {model}"
         click.echo(f"  Mode: {mode}")
 
     # Create temporary directory for intermediate files
@@ -177,13 +186,14 @@ def pipeline(
             beta=beta,
             max_ice_iter=max_ice_iter,
             seed=seed,
+            method=method,
             mds_only=mds_only,
             quiet=quiet,
         )
 
         # Check which coordinate files were generated
         coords_mds_file = coords_prefix.with_suffix(".mds.txt")
-        coords_nb_file = coords_prefix.with_suffix(".nb.txt")
+        coords_method_file = coords_prefix.with_suffix(f".{method}.txt")
 
         if not coords_mds_file.exists():
             raise click.ClickException("Model step failed to generate MDS coordinates")
@@ -204,13 +214,13 @@ def pipeline(
         )
 
         # Convert NB coordinates if available
-        if not mds_only and coords_nb_file.exists():
+        if not mds_only and coords_method_file.exists():
             ctx = click.Context(convert)
             ctx.invoke(
                 convert,
-                coordinates_file=str(coords_nb_file),
+                coordinates_file=str(coords_method_file),
                 bed_file=str(bed_file),
-                output_prefix=str(Path(output_prefix).with_suffix(".nb")),
+                output_prefix=str(Path(output_prefix).with_suffix(f".{method}")),
                 annotations=annotation_bed,
                 quiet=quiet,
             )
@@ -227,8 +237,10 @@ def pipeline(
 
             # Copy coordinate files
             shutil.copy2(coords_mds_file, final_prefix.with_suffix(".mds.txt"))
-            if coords_nb_file.exists():
-                shutil.copy2(coords_nb_file, final_prefix.with_suffix(".nb.txt"))
+            if coords_method_file.exists():
+                shutil.copy2(
+                    coords_method_file, final_prefix.with_suffix(f".{method}.txt")
+                )
 
             if verbose:
                 click.echo("📁 Intermediate files preserved")
@@ -238,7 +250,7 @@ def pipeline(
         click.echo(f"📄 Output files:")
         click.echo(f"  {Path(output_prefix).with_suffix('.mds.pdb')}")
         if not mds_only:
-            click.echo(f"  {Path(output_prefix).with_suffix('.nb.pdb')}")
+            click.echo(f"  {Path(output_prefix).with_suffix(f'.{method}.pdb')}")
 
         if keep_intermediate:
             click.echo(f"📁 Intermediate files:")
@@ -246,4 +258,4 @@ def pipeline(
             click.echo(f"  {Path(output_prefix).with_suffix('.bins.bed')}")
             click.echo(f"  {Path(output_prefix).with_suffix('.mds.txt')}")
             if not mds_only:
-                click.echo(f"  {Path(output_prefix).with_suffix('.nb.txt')}")
+                click.echo(f"  {Path(output_prefix).with_suffix(f'.{method}.txt')}")

@@ -1,5 +1,3 @@
-"""Core functions for 3D genome structure inference using Pastis-NB."""
-
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -11,6 +9,7 @@ from iced import io
 from pastis.optimization import mds
 from pastis import dispersion
 from pastis.optimization import negative_binomial_structure
+from pastis.optimization import poisson_structure
 
 
 def load_contact_data(
@@ -92,7 +91,7 @@ def normalize_contacts(
     return counts_filtered, normed, bias
 
 
-def estimate_mds_structure(
+def mds_structure(
     normed: sparse.coo_matrix,
     seed: int = 0,
     verbose: bool = True,
@@ -114,58 +113,68 @@ def estimate_mds_structure(
     return mds.estimate_X(normed, random_state=np.random.RandomState(seed))
 
 
-def NB_refine(
+def refine_structure(
     counts: sparse.coo_matrix,
-    mds_coordinates: np.ndarray | None,
+    coordinates_mds: np.ndarray | None,
     lengths: np.ndarray,
     bias: np.ndarray,
+    method: str = "negative_binomial",
     alpha: float = -3,
     beta: float = 1,
+    seed: int = 0,
     verbose: bool = True,
 ) -> np.ndarray:
     """
-    Refine 3D structure using negative binomial model.
+    Refine 3D structure using negative binomial or Poisson model.
 
     Args:
         counts: Original contact matrix
-        mds_coordinates: Initial MDS coordinates (n_bins x 3)
+        coordinates_mds: Initial MDS coordinates (n_bins x 3)
         lengths: Chromosome lengths
         bias: Bias vector from normalization
-        alpha: Alpha parameter for negative binomial model
-        beta: Beta parameter for negative binomial model
+        method: Statistical model to use ("negative_binomial" or "poisson")
+        alpha: Alpha parameter for statistical model
+        beta: Beta parameter for statistical model
+        seed: Random seed for reproducibility
         verbose: Whether to print progress messages
 
     Returns:
-        3D coordinates array (n_bins x 3) refined with negative binomial model
+        3D coordinates array (n_bins x 3) refined with statistical model
     """
     if verbose:
-        print("Estimating dispersion parameters...")
+        print(f"Estimating 3D structure using {method} model...")
 
-    dispersion_ = dispersion.ExponentialDispersion(degree=0)
-    _, mean, variance, weights = dispersion.compute_mean_variance(
-        counts, lengths, bias=bias
-    )
-    dispersion_.fit(mean, variance, sample_weights=(weights**0.5))
+    if method == "poisson":
+        X_refined = poisson_structure.estimate_X(
+            counts.tocoo(),
+            alpha,
+            beta,
+            ini=coordinates_mds.flatten() if coordinates_mds is not None else None,
+            bias=bias,
+        )
 
-    if verbose:
-        print("Estimating 3D structure using negative binomial model...")
+    else:
+        disp = dispersion.ExponentialDispersion(degree=0)
+        _, mean, variance, weights = dispersion.compute_mean_variance(
+            counts, lengths, bias=bias
+        )
+        disp.fit(mean, variance, sample_weights=(weights**0.5))
+        X_refined = negative_binomial_structure.estimate_X(
+            counts.tocoo(),
+            alpha,
+            beta,
+            ini=coordinates_mds.flatten() if coordinates_mds is not None else None,
+            dispersion=disp,
+            bias=bias,
+            lengths=lengths,
+            use_zero_entries=True,
+            random_state=np.random.RandomState(seed),
+        )
 
-    X_nb = negative_binomial_structure.estimate_X(
-        counts.tocoo(),
-        alpha,
-        beta,
-        bias=bias,
-        lengths=lengths,
-        dispersion=dispersion_,
-        use_zero_entries=True,
-        ini=mds_coordinates.flatten() if mds_coordinates is not None else None,
-    )
+    mask = np.array(counts.sum(axis=0)).flatten().flatten() == 0
+    X_refined[mask] = np.nan
 
-    # Mask beads with no contacts
-    mask = (np.array(counts.sum(axis=0) + counts.sum(axis=1)) == 0).flatten()
-    X_nb[mask] = np.nan
-
-    return X_nb
+    return X_refined
 
 
 def save_coordinates_to_text(
@@ -194,6 +203,7 @@ def build_3d_structure(
     matrix_file: Path,
     bed_file: Path,
     output_prefix: str,
+    method: str = "negative_binomial",
     percentage_to_filter: float = 0.02,
     alpha: float = -3,
     beta: float = 1,
@@ -209,9 +219,10 @@ def build_3d_structure(
         matrix_file: Path to contact matrix file
         bed_file: Path to BED file with genomic bins
         output_prefix: Prefix for output files
+        method: Model to use ("poisson" or "negative_binomial")
         percentage_to_filter: Percentage of low-count bins to filter
-        alpha: Alpha parameter for negative binomial model
-        beta: Beta parameter for negative binomial model
+        alpha: Alpha parameter for negative binomial method
+        beta: Beta parameter for negative binomial method
         max_ice_iter: Maximum iterations for ICE normalization
         seed: Random seed for reproducibility
         mds_only: If True, use only MDS estimate without negative binomial refinement
@@ -222,21 +233,33 @@ def build_3d_structure(
     """
     output_file = Path(output_prefix)
 
+    if method not in ["poisson", "negative_binomial"]:
+        raise ValueError("Model must be either 'poisson' or 'negative_binomial'")
+
     counts, lengths = load_contact_data(matrix_file, bed_file, verbose)
     counts_filtered, normed, bias = normalize_contacts(
         counts, percentage_to_filter, max_ice_iter, verbose
     )
 
-    coordinates_mds = estimate_mds_structure(normed, seed, verbose)
+    coordinates_mds = mds_structure(normed, seed, verbose)
     coordinates_mds_file = output_file.with_suffix(".mds.txt")
     save_coordinates_to_text(coordinates_mds, coordinates_mds_file, verbose)
 
     if not mds_only:
-        coordinates_nb = NB_refine(
-            counts_filtered, coordinates_mds, lengths, bias, alpha, beta, verbose
+        coordinates_refined = refine_structure(
+            counts_filtered,
+            coordinates_mds,
+            lengths,
+            bias,
+            method,
+            alpha,
+            beta,
+            seed,
+            verbose,
         )
-        coordinates_nb_file = output_file.with_suffix(".nb.txt")
-        save_coordinates_to_text(coordinates_nb, coordinates_nb_file, verbose)
-        return coordinates_mds_file, coordinates_nb_file
+        suff = ".nb.txt" if method == "negative_binomial" else ".poisson.txt"
+        coordinates_refined_file = output_file.with_suffix(suff)
+        save_coordinates_to_text(coordinates_refined, coordinates_refined_file, verbose)
+        return coordinates_mds_file, coordinates_refined_file
 
     return coordinates_mds_file, None

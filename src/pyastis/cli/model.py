@@ -48,6 +48,12 @@ from ..pastis3d import build_3d_structure
     help="Random seed for reproducibility (default: 0)",
 )
 @cloup.option(
+    "--method",
+    type=cloup.Choice(["poisson", "negative_binomial"]),
+    default="negative_binomial",
+    help="Statistical model to use for structure inference (default: negative_binomial)",
+)
+@cloup.option(
     "--mds-only",
     "-m",
     is_flag=True,
@@ -68,6 +74,7 @@ def model(
     beta,
     max_ice_iter,
     seed,
+    method,
     mds_only,
     quiet,
 ):
@@ -84,15 +91,14 @@ def model(
 
         1. Load contact matrix and genomic bins
         2. Normalize contacts using ICE
-        3. Estimate 3D structure using MDS (and optionally negative binomial refinement)
-        4. Generate PDB file with multi-chain structure (one chain per chromosome)
-        5. Add CONECT records for visualization
+        3. Estimate 3D structure using MDS (and optionally statistical refinement)
 
     Output files:
 
-        <output_prefix>.txt: Raw 3D coordinates
-        <output_prefix>.pdb: Final multi-chromosome PDB
+        <output_prefix>.mds.txt: MDS coordinates
+        <output_prefix>.<method>.txt: Refined coordinates (if not --mds-only)
 
+    Use --method to choose between 'poisson' or 'negative_binomial' statistical models.
     Use --mds-only for faster computation with MDS estimate only.
     """
     verbose = not quiet
@@ -102,7 +108,8 @@ def model(
         click.echo(f"Matrix file: {matrix_file}")
         click.echo(f"BED file: {bed_file}")
         click.echo(f"Output prefix: {output_prefix}")
-        mode = "MDS-only" if mds_only else "MDS + negative binomial"
+        click.echo(f"Method: {method}")
+        mode = "MDS-only" if mds_only else f"MDS + {method}"
         click.echo(f"Mode: {mode}")
         if not mds_only:
             click.echo(
@@ -114,6 +121,7 @@ def model(
         matrix_file=Path(matrix_file),
         bed_file=Path(bed_file),
         output_prefix=output_prefix,
+        method=method,
         percentage_to_filter=percentage_to_filter,
         alpha=alpha,
         beta=beta,

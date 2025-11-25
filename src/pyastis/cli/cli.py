@@ -2,7 +2,7 @@
 
 import cloup
 
-from pyastis.version import __version__
+from ..version import __version__
 from .parse import parse
 from .model import model
 from .convert import convert
