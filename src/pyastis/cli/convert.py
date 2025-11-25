@@ -70,7 +70,6 @@ def convert(
         bed_df = annotate_bins(
             bed_df,
             annotation_file=Path(annotations),
-            annotation_column="annot",
             verbose=verbose,
         )
 

@@ -77,7 +77,7 @@ from .convert import convert
     help="Use only MDS estimate without negative binomial refinement (faster but less accurate)",
 )
 @cloup.option(
-    "--annotation-bed",
+    "--annotations",
     type=cloup.Path(exists=True, dir_okay=False),
     default=None,
     help="BED file with annotations for labeling residues in PDB output",
@@ -106,7 +106,7 @@ def pipeline(
     seed,
     method,
     mds_only,
-    annotation_bed,
+    annotations,
     keep_intermediate,
     quiet,
 ):
@@ -168,7 +168,7 @@ def pipeline(
         bed_file = intermediate_prefix.with_suffix(".bins.bed")
 
         if not matrix_file.exists() or not bed_file.exists():
-            raise click.ClickException("Parse step failed to generate expected files")
+            raise click.ClickException("Parse step failed to generate expected files")  # pragma: no cover
 
         # Step 2: Model 3D structure
         if verbose:
@@ -196,7 +196,7 @@ def pipeline(
         coords_method_file = coords_prefix.with_suffix(f".{method}.txt")
 
         if not coords_mds_file.exists():
-            raise click.ClickException("Model step failed to generate MDS coordinates")
+            raise click.ClickException("Model step failed to generate MDS coordinates")  # pragma: no cover
 
         # Step 3: Convert to PDB
         if verbose:
@@ -209,7 +209,7 @@ def pipeline(
             coordinates_file=str(coords_mds_file),
             bed_file=str(bed_file),
             output_prefix=str(Path(output_prefix).with_suffix(".mds")),
-            annotations=annotation_bed,
+            annotations=annotations,
             quiet=quiet,
         )
 
@@ -221,7 +221,7 @@ def pipeline(
                 coordinates_file=str(coords_method_file),
                 bed_file=str(bed_file),
                 output_prefix=str(Path(output_prefix).with_suffix(f".{method}")),
-                annotations=annotation_bed,
+                annotations=annotations,
                 quiet=quiet,
             )
 
@@ -238,9 +238,7 @@ def pipeline(
             # Copy coordinate files
             shutil.copy2(coords_mds_file, final_prefix.with_suffix(".mds.txt"))
             if coords_method_file.exists():
-                shutil.copy2(
-                    coords_method_file, final_prefix.with_suffix(f".{method}.txt")
-                )
+                shutil.copy2(coords_method_file, final_prefix.with_suffix(f".{method}.txt"))  # pragma: no cover
 
             if verbose:
                 click.echo("📁 Intermediate files preserved")

@@ -117,8 +117,12 @@ lint.isort.known-first-party = ["pyastis"]
 
 [tool.coverage.run]
 source = ["pyastis"]
-
-omit = []
+omit = [
+    "tests/*",
+    "*/tests/*",
+    "test_*.py",
+    "*_test.py"
+]
 
 [tool.coverage.report]
 exclude_lines = [

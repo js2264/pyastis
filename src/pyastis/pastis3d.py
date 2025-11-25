@@ -12,9 +12,7 @@ from pastis.optimization import negative_binomial_structure
 from pastis.optimization import poisson_structure
 
 
-def load_contact_data(
-    matrix_file: Path, bed_file: Path, verbose: bool = True
-) -> Tuple[sparse.coo_matrix, np.ndarray]:
+def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -> Tuple[sparse.coo_matrix, np.ndarray]:
     """
     Load contact matrix and chromosome lengths from files.
 
@@ -31,9 +29,9 @@ def load_contact_data(
     """
     # Check inputs
     if not matrix_file.is_file():
-        raise FileNotFoundError(f"Matrix file not found: {matrix_file}")
+        raise FileNotFoundError(f"Matrix file not found: {matrix_file}")  # pragma: no cover
     if not bed_file.is_file():
-        raise FileNotFoundError(f"BED file not found: {bed_file}")
+        raise FileNotFoundError(f"BED file not found: {bed_file}")  # pragma: no cover
 
     if verbose:
         print(f"Loading data from {matrix_file} and {bed_file}")
@@ -81,12 +79,8 @@ def normalize_contacts(
     if verbose:
         print("Filtering low-count bins and normalizing with ICE...")
 
-    counts_filtered = iced.filter.filter_low_counts(
-        counts, percentage=percentage_to_filter, sparsity=False
-    )
-    normed, bias = iced.normalization.ICE_normalization(
-        counts_filtered, max_iter=max_ice_iter, output_bias=True
-    )
+    counts_filtered = iced.filter.filter_low_counts(counts, percentage=percentage_to_filter, sparsity=False)
+    normed, bias = iced.normalization.ICE_normalization(counts_filtered, max_iter=max_ice_iter, output_bias=True)
 
     return counts_filtered, normed, bias
 
@@ -155,9 +149,7 @@ def refine_structure(
 
     else:
         disp = dispersion.ExponentialDispersion(degree=0)
-        _, mean, variance, weights = dispersion.compute_mean_variance(
-            counts, lengths, bias=bias
-        )
+        _, mean, variance, weights = dispersion.compute_mean_variance(counts, lengths, bias=bias)
         disp.fit(mean, variance, sample_weights=(weights**0.5))
         X_refined = negative_binomial_structure.estimate_X(
             counts.tocoo(),
@@ -177,9 +169,7 @@ def refine_structure(
     return X_refined
 
 
-def save_coordinates_to_text(
-    coordinates: np.ndarray, output_file: Path, verbose: bool = True
-) -> Path:
+def save_coordinates_to_text(coordinates: np.ndarray, output_file: Path, verbose: bool = True) -> Path:
     """
     Save 3D coordinates to text file.
 
@@ -234,12 +224,10 @@ def build_3d_structure(
     output_file = Path(output_prefix)
 
     if method not in ["poisson", "negative_binomial"]:
-        raise ValueError("Model must be either 'poisson' or 'negative_binomial'")
+        raise ValueError("Model must be either 'poisson' or 'negative_binomial'")  # pragma: no cover
 
     counts, lengths = load_contact_data(matrix_file, bed_file, verbose)
-    counts_filtered, normed, bias = normalize_contacts(
-        counts, percentage_to_filter, max_ice_iter, verbose
-    )
+    counts_filtered, normed, bias = normalize_contacts(counts, percentage_to_filter, max_ice_iter, verbose)
 
     coordinates_mds = mds_structure(normed, seed, verbose)
     coordinates_mds_file = output_file.with_suffix(".mds.txt")

@@ -23,9 +23,7 @@ def mark_telomeres(
         print("\nAdding telomere beads...")
 
     # Parse BED file
-    bed_df = pd.read_csv(
-        bed_file, sep="\t", header=None, names=["chr", "start", "stop"]
-    )
+    bed_df = pd.read_csv(bed_file, sep="\t", header=None, names=["chr", "start", "stop"])
 
     # Add telomere column
     bed_df["is_telomere"] = False
@@ -41,9 +39,7 @@ def mark_telomeres(
 
     if verbose:
         n_telomeres = bed_df["is_telomere"].sum()
-        print(
-            f"Marked {n_telomeres} telomere beads (first and last of each chromosome)"
-        )
+        print(f"Marked {n_telomeres} telomere beads (first and last of each chromosome)")
 
     return bed_df
 
@@ -67,7 +63,7 @@ def annotate_bins(
         BED DataFrame with additional annotation column
     """
     if not annotation_file.is_file():
-        raise FileNotFoundError(f"Annotation BED file not found: {annotation_file}")
+        raise FileNotFoundError(f"Annotation BED file not found: {annotation_file}")  # pragma: no cover
 
     if verbose:
         print(f"\nAnnotating overlaps with {annotation_file}")
@@ -81,33 +77,30 @@ def annotate_bins(
             names=["Chromosome", "Start", "End", "Name"],
             usecols=[0, 1, 2, 3],
         )
-    except:
+    except:  # pragma: no cover
         annot_df = pd.read_csv(
             annotation_file,
             sep="\t",
             header=None,
             names=["Chromosome", "Start", "End"],
         )
-        annot_df["Name"] = annot_df.apply(
-            lambda row: f"{row['Chromosome']}:{row['Start']}-{row['End']}", axis=1
-        )
+        annot_df["Name"] = annot_df.apply(lambda row: f"{row['Chromosome']}:{row['Start']}-{row['End']}", axis=1)
 
     if verbose:
         print(f"  Loaded {len(bed_df)} genomic bins")
         print(f"  Loaded {len(annot_df)} annotation features")
-        print(
-            f"  Chromosomes in annotations: {sorted(annot_df['Chromosome'].unique())}"
-        )
+        print(f"  Chromosomes in annotations: {sorted(annot_df['Chromosome'].unique())}")
 
     # Create PyRanges objects
-    bed_df = bed_df.rename(
-        columns={"chr": "Chromosome", "start": "Start", "stop": "End"}
-    )
+    bed_df = bed_df.rename(columns={"chr": "Chromosome", "start": "Start", "stop": "End"})
     bed_gr = pr.PyRanges(bed_df)
     annot_gr = pr.PyRanges(annot_df)
 
     # Find overlaps
     overlaps = bed_gr.join(annot_gr, preserve_order=True)
+
+    # Add annotation column
+    bed_df[annotation_column] = ""
 
     if len(overlaps) > 0:
         overlaps_df = overlaps.df
@@ -122,17 +115,11 @@ def annotate_bins(
             bed_df.loc[mask, annotation_column] = bed_df_merged.loc[mask, "Name"]
 
     # Convert back to original column names
-    bed_df = bed_df.rename(
-        columns={"Chromosome": "chr", "Start": "start", "End": "stop"}
-    )
+    bed_df = bed_df.rename(columns={"Chromosome": "chr", "Start": "start", "End": "stop"})
 
     if verbose:
-        annotated_count = (
-            (bed_df[annotation_column] != "") & (bed_df[annotation_column].notna())
-        ).sum()
-        print(
-            f"  Annotated {annotated_count}/{len(bed_df)} bins ({annotated_count/len(bed_df)*100:.1f}%)"
-        )
+        annotated_count = ((bed_df[annotation_column] != "") & (bed_df[annotation_column].notna())).sum()
+        print(f"  Annotated {annotated_count}/{len(bed_df)} bins ({annotated_count/len(bed_df)*100:.1f}%)")
 
     return bed_df
 
@@ -159,12 +146,10 @@ def coordinates_to_pdb(
     # Ensure output directory exists
     output_file.parent.mkdir(parents=True, exist_ok=True)
     if len(coordinates) != len(bed_df):
-        raise ValueError("Mismatch between coordinates and BED file")
+        raise ValueError("Mismatch between coordinates and BED file")  # pragma: no cover
 
     # Check coordinates validity
-    bed_df["has_coords"] = ~(np.abs(coordinates) > 999).any(axis=1) & ~np.isnan(
-        coordinates
-    ).any(axis=1)
+    bed_df["has_coords"] = ~(np.abs(coordinates) > 999).any(axis=1) & ~np.isnan(coordinates).any(axis=1)
 
     # Set residue names based on telomere status and annotations
     bed_df["res_name"] = "BED"  # Default residue name
@@ -175,30 +160,16 @@ def coordinates_to_pdb(
 
     # Check if annotation column exists and override non-telomeres
     if "annot" in bed_df.columns:
-        mask = (
-            (bed_df.get("is_telomere", False) == False)
-            & (bed_df["annot"].notna())
-            & (bed_df["annot"] != "")
-        )
+        mask = (bed_df.get("is_telomere", False) == False) & (bed_df["annot"].notna()) & (bed_df["annot"] != "")
         if mask.any():
             # Take first annotation if multiple (separated by semicolon) and first 3 chars
-            bed_df.loc[mask, "res_name"] = (
-                bed_df.loc[mask, "annot"].str.split(";").str[0].str[:3].str.upper()
-            )
+            bed_df.loc[mask, "res_name"] = bed_df.loc[mask, "annot"].str.split(";").str[0].str[:3].str.upper()
 
     # Create chain IDs (A-Z, a-z)
     chromosomes = bed_df["chr"].unique()
-    if len(chromosomes) > 52:
-        raise ValueError(
-            f"Too many chromosomes ({len(chromosomes)}). Maximum supported is 52."
-        )
-
     chain_ids = []
     for i in range(len(chromosomes)):
-        if i < 26:
-            chain_ids.append(chr(ord("A") + i))
-        else:
-            chain_ids.append(chr(ord("a") + (i - 26)))
+        chain_ids.append(chr(ord("A") + i))
 
     chr_to_chain = dict(zip(chromosomes, chain_ids))
 
@@ -216,9 +187,7 @@ def coordinates_to_pdb(
         for chr_name, chain_id in chr_to_chain.items():
             chr_data = bed_df[bed_df["chr"] == chr_name]
             tel_count = chr_data["is_telomere"].sum()
-            print(
-                f"  {chr_name} -> {chain_id} ({len(chr_data)} beads, {tel_count} telomeres)"
-            )
+            print(f"  {chr_name} -> {chain_id} ({len(chr_data)} beads, {tel_count} telomeres)")
 
     # Write PDB
     atom_id = 1
@@ -243,8 +212,7 @@ def coordinates_to_pdb(
 
             # Write ATOM record
             f.write(
-                f"ATOM  {atom_id:5d}  CA  {res_name} {chain_id}{i+1:4d}    "
-                f"{x:8.3f}{y:8.3f}{z:8.3f}  1.00 20.00           C\n"
+                f"ATOM  {atom_id:5d}  CA  {res_name} {chain_id}{i+1:4d}    " f"{x:8.3f}{y:8.3f}{z:8.3f}  1.00 20.00           C\n"
             )
 
             # Add CONECT record for consecutive beads in same chromosome

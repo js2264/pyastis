@@ -1,0 +1,279 @@
+import pytest
+from pathlib import Path
+from click.testing import CliRunner
+from pyastis.cli import cli
+
+
+class TestModelCLI:
+    """Test the model CLI command."""
+
+    def test_model_help(self, cli_runner):
+        """Test model command help."""
+        result = cli_runner.invoke(cli, ["model", "--help"])
+        assert result.exit_code == 0
+        assert "matrix" in result.output.lower() or "model" in result.output.lower()
+
+    def test_model_basic(self, toy_matrix_file, toy_bins_file, cli_runner, temp_dir):
+        """Test basic model command."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "model",
+                    str(toy_matrix_file),
+                    str(toy_bins_file),
+                    "test_output",
+                    "--seed",
+                    "42",
+                    "--mds-only",
+                ],
+            )
+            assert result.exit_code == 0
+
+    def test_model_mds_only(self, toy_matrix_file, toy_bins_file, cli_runner, temp_dir):
+        """Test model with MDS-only flag."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli, ["model", str(toy_matrix_file), str(toy_bins_file), "test_output", "--mds-only", "--seed", "42"]
+            )
+            assert result.exit_code == 0
+
+    def test_model_with_optimization(self, toy_matrix_file, toy_bins_file, cli_runner, temp_dir):
+        """Test model with optimization method."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "model",
+                    str(toy_matrix_file),
+                    str(toy_bins_file),
+                    "test_output",
+                    "--method",
+                    "poisson",
+                    "--seed",
+                    "42",
+                ],
+            )
+            assert result.exit_code == 0
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "model",
+                    str(toy_matrix_file),
+                    str(toy_bins_file),
+                    "test_output",
+                    "--method",
+                    "negative_binomial",
+                    "--seed",
+                    "42",
+                ],
+            )
+            assert result.exit_code == 0
+
+    def test_model_missing_files(self, cli_runner, temp_dir):
+        """Test model with missing input files."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(cli, ["model", "nonexistent_matrix.txt", "nonexistent_bins.bed", "test_output"])
+            assert result.exit_code != 0
+
+    def test_model_custom_parameters(self, toy_matrix_file, toy_bins_file, cli_runner, temp_dir):
+        """Test model with custom parameters."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "model",
+                    str(toy_matrix_file),
+                    str(toy_bins_file),
+                    "test_output",
+                    "--alpha",
+                    "0.1",
+                    "--beta",
+                    "1.5",
+                    "--seed",
+                    "42",
+                ],
+            )
+            assert result.exit_code == 0
+
+
+class TestConvertCLI:
+    """Test the convert CLI command."""
+
+    def test_convert_help(self, cli_runner):
+        """Test convert command help."""
+        result = cli_runner.invoke(cli, ["convert", "--help"])
+        assert result.exit_code == 0
+        assert "convert" in result.output.lower() or "pdb" in result.output.lower()
+
+    def test_convert_missing_files(self, cli_runner, temp_dir):
+        """Test convert with missing input files."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(cli, ["convert", "nonexistent_coords.txt", "nonexistent_bins.bed", "output.pdb"])
+            assert result.exit_code != 0
+
+    def test_convert_with_annotation(self, temp_dir, cli_runner, toy_3D_nb, toy_bins_file, mock_annotation_bed):
+        """Test convert with annotation BED file."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli, ["convert", str(toy_3D_nb), str(toy_bins_file), "output.pdb", "--annotations", str(mock_annotation_bed)]
+            )
+            assert result.exit_code == 0
+
+
+class TestPipelineCLI:
+    """Test the pipeline CLI command."""
+
+    def test_pipeline_help(self, cli_runner):
+        """Test pipeline command help."""
+        result = cli_runner.invoke(cli, ["pipeline", "--help"])
+        assert result.exit_code == 0
+        assert "pipeline" in result.output.lower()
+
+    def test_pipeline_basic(self, toy_cool_file, cli_runner, temp_dir):
+        """Test basic pipeline command."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli, ["pipeline", str(toy_cool_file), "test_output", "--seed", "42", "-R", "chrI:0-120000"]
+            )
+            assert result.exit_code == 0
+
+    def test_pipeline_mcool(self, toy_mcool_file, cli_runner, temp_dir):
+        """Test pipeline with mcool file."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli, ["pipeline", str(toy_mcool_file), "test_output", "-r", "8000", "--seed", "42", "-R", "chrI:0-120000"]
+            )
+            assert result.exit_code == 0
+
+    def test_pipeline_mds_only(self, toy_cool_file, cli_runner, temp_dir):
+        """Test pipeline with MDS-only mode."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli, ["pipeline", str(toy_cool_file), "test_output", "--mds-only", "--seed", "42", "-R", "chrI:0-120000"]
+            )
+            assert result.exit_code == 0
+
+    def test_pipeline_with_region(self, toy_mcool_file, cli_runner, temp_dir):
+        """Test pipeline with specific genomic region."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli, ["pipeline", str(toy_mcool_file), "test_output", "-R", "chrI:10000-50000", "-r", "8000", "--seed", "42"]
+            )
+            assert result.exit_code == 0
+
+    def test_pipeline_keepintermediates(self, toy_cool_file, cli_runner, temp_dir, mock_annotation_bed):
+        """Test pipeline with annotation file."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli,
+                ["pipeline", str(toy_cool_file), "test_output", "-R", "chrI:10000-50000", "--keep-intermediate"],
+            )
+            print(result.exit_code)
+            assert result.exit_code == 0
+
+    def test_pipeline_with_annotation(self, toy_cool_file, cli_runner, temp_dir, mock_annotation_bed):
+        """Test pipeline with annotation file."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "pipeline",
+                    str(toy_cool_file),
+                    "test_output",
+                    "-R",
+                    "chrI:10000-50000",
+                    "-r",
+                    "8000",
+                    "--annotations",
+                    str(mock_annotation_bed),
+                    "--seed",
+                    "42",
+                ],
+            )
+            print(result.exit_code)
+            assert result.exit_code == 0
+
+    def test_pipeline_custom_method(self, toy_cool_file, cli_runner, temp_dir):
+        """Test pipeline with custom optimization parameters."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "pipeline",
+                    str(toy_cool_file),
+                    "test_output",
+                    "--method",
+                    "poisson",
+                    "--alpha",
+                    "0.1",
+                    "--beta",
+                    "1.5",
+                    "--seed",
+                    "42",
+                    "-R",
+                    "chrI:10000-50000",
+                ],
+            )
+            print(result.output)
+            assert result.exit_code == 0
+
+    def test_pipeline_NB(self, toy_cool_file, cli_runner, temp_dir):
+        """Test pipeline with custom optimization parameters."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "pipeline",
+                    str(toy_cool_file),
+                    "test_output",
+                    "--method",
+                    "negative_binomial",
+                    "--alpha",
+                    "0.1",
+                    "--beta",
+                    "1.5",
+                    "--seed",
+                    "42",
+                    "-R",
+                    "chrI:10000-50000",
+                ],
+            )
+            print(result.output)
+            assert result.exit_code == 0
+
+    def test_pipeline_missing_file(self, cli_runner, temp_dir):
+        """Test pipeline with missing input file."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(cli, ["pipeline", "nonexistent.cool", "test_output"])
+            assert result.exit_code != 0
+
+
+class TestMainCLI:
+    """Test the main CLI interface."""
+
+    def test_cli_help(self, cli_runner):
+        """Test main CLI help."""
+        result = cli_runner.invoke(cli, ["--help"])
+        assert result.exit_code == 0
+        assert "pyastis" in result.output.lower() or "Usage:" in result.output
+
+    def test_cli_version(self, cli_runner):
+        """Test CLI version command."""
+        result = cli_runner.invoke(cli, ["--version"])
+        assert result.exit_code == 0
+
+    def test_cli_no_command(self, cli_runner):
+        """Test CLI with no command specified."""
+        result = cli_runner.invoke(cli, [])
+        # Should show help or error
+        assert result.exit_code in [0, 2]
+
+    def test_cli_invalid_command(self, cli_runner):
+        """Test CLI with invalid command."""
+        result = cli_runner.invoke(cli, ["nonexistent_command"])
+        assert result.exit_code != 0
+
+
+# Import pandas for the test that uses it
+import pandas as pd
