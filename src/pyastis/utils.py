@@ -159,12 +159,10 @@ def coordinates_to_pdb(
         bed_df.loc[bed_df["is_telomere"] == True, "res_name"] = "TEL"
 
     # Check if annotation column exists and override non-telomeres
-    if "annot" in bed_df.columns:
-        mask = (bed_df.get("is_telomere", False) == False) & (bed_df["annot"].notna()) & (bed_df["annot"] != "")
+    if "annotation" in bed_df.columns:
+        mask = (bed_df.get("is_telomere", False) == False) & (bed_df["annotation"].notna()) & (bed_df["annotation"] != "")
         if mask.any():
-            # Take first annotation if multiple (separated by semicolon) and first 3 chars
-            bed_df.loc[mask, "res_name"] = bed_df.loc[mask, "annot"].str.split(";").str[0].str[:3].str.upper()
-
+            bed_df.loc[mask, "res_name"] = bed_df.loc[mask, "annotation"].str.split(";").str[0].str[:3].str.upper()
     # Create chain IDs (A-Z, a-z)
     chromosomes = bed_df["chr"].unique()
     chain_ids = []
