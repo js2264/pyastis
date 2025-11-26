@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 from scipy import sparse
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Union
 
 import iced
 from iced import io
@@ -109,7 +109,7 @@ def mds_structure(
 
 def refine_structure(
     counts: sparse.coo_matrix,
-    coordinates_mds: np.ndarray | None,
+    coordinates_mds: Union[np.ndarray, None],
     lengths: np.ndarray,
     bias: np.ndarray,
     method: str = "negative_binomial",
