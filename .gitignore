@@ -24,7 +24,6 @@ htmlcov/
 .DS_Store
 
 # Data and outputs
-data/
 output/
 results/
 *.bed
@@ -32,3 +31,4 @@ results/
 *.pse
 *.txt
 *.log
+!data/*
