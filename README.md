@@ -10,29 +10,20 @@ Python package for chromosome structure analysis.
 
 ## Installation
 
-### From GitHub
+### With mamba + pip
 
 ```bash
-pip install git+https://github.com/js2264/pyastis.git
-```
-
-### From GitHub (development version)
-
-```bash
-pip install git+https://github.com/js2264/pyastis.git[dev]
-```
-
-### From local source with dev dependencies
-
-```bash
-pip install -e ".[dev]"
+micromamba create -n pyastis -y "python<3.11"
+micromamba run -n pyastis pip install git+https://github.com/js2264/pyastis.git
 ```
 
 ## Usage
 
 ### Pipeline command
 
-Complete workflow in a single command:
+Activate your environment with `micromamba activate pyastis` or append `micromamba run -n pyastis` before each command (if using mamba to install `pyastis`). 
+
+Complete workflow in a single command: 
 
 ```bash
 # Whole genome
@@ -73,41 +64,7 @@ pyastis convert out.poisson.txt pre.bins.bed out.poisson
 
 ### Plotting the results
 
-To display the resulting PDB files, use [PyMOL](https://www.pymol.org/).
-
-Modify this script as desired and save it as `view.pml`:
-
-```{view.pml}
-load out.nb.pdb, chrom
-
-## Initial setup
-bg_color white
-hide everything
-
-## Show chromosomes as sticks
-show sticks, chrom and resn BED
-set stick_radius, 0.025
-set stick_quality, 10
-color gray90, chrom and resn BED
-
-## Color by chromosome
-color cyan, chain Q
-color wheat, chain O
-color palecyan, chain A
-
-## Show centromeres and telomeres as spheres
-show spheres, chrom and (resn TEL or resn CEN)
-set sphere_scale, 0.05
-color yellow, chrom and resn TEL
-color red, chrom and resn CEN
-
-## Adjust view
-orient
-zoom visible
-```
-
-Then run PyMOL with the script:
-
 ```bash
-pymol view.pml
+pyastis view out.poisson.pdb figure.poisson.png
+pyastis view out.nb.pdb figure.nb.png
 ```
