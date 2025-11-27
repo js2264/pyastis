@@ -56,13 +56,14 @@ pyastis pipeline data/7E45DD.mcool out --seed 1 -r 16000 -R chrXVI:1-600000 --me
 For more control, run steps separately:
 
 ```bash
-# Whole genome
+# Whole genome modeled with Poisson
 pyastis parse data/7E45DD.mcool -r 16000 -o pre
 pyastis model pre.matrix.txt pre.bins.bed out --method poisson --seed 1
 pyastis convert out.poisson.txt pre.bins.bed out.poisson --annotations data/S288c_centromeres.bed
 
+# Whole genome modeled with Negative Binomial
 pyastis model pre.matrix.txt pre.bins.bed out --method negative_binomial --seed 1
-pyastis convert out.nb.txt pre.bins.bed out.nb
+pyastis convert out.nb.txt pre.bins.bed out.nb --annotations data/S288c_centromeres.bed
 
 # Specific loci 
 pyastis parse data/7E45DD.mcool -R chrXVI:1-600000 -r 16000 -o pre
@@ -70,3 +71,43 @@ pyastis model pre.matrix.txt pre.bins.bed out --method poisson --seed 1
 pyastis convert out.poisson.txt pre.bins.bed out.poisson
 ```
 
+### Plotting the results
+
+To display the resulting PDB files, use [PyMOL](https://www.pymol.org/).
+
+Modify this script as desired and save it as `view.pml`:
+
+```{view.pml}
+load out.nb.pdb, chrom
+
+## Initial setup
+bg_color white
+hide everything
+
+## Show chromosomes as sticks
+show sticks, chrom and resn BED
+set stick_radius, 0.025
+set stick_quality, 10
+color gray90, chrom and resn BED
+
+## Color by chromosome
+color cyan, chain Q
+color wheat, chain O
+color palecyan, chain A
+
+## Show centromeres and telomeres as spheres
+show spheres, chrom and (resn TEL or resn CEN)
+set sphere_scale, 0.05
+color yellow, chrom and resn TEL
+color red, chrom and resn CEN
+
+## Adjust view
+orient
+zoom visible
+```
+
+Then run PyMOL with the script:
+
+```bash
+pymol view.pml
+```

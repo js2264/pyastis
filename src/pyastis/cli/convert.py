@@ -78,10 +78,16 @@ def convert(
 
     # Convert to PDB
     out_pdb = Path(f"{output_prefix}.pdb")
-    out = coordinates_to_pdb(coordinates, bed_df, out_pdb, verbose)
+    out_txt = Path(f"{output_prefix}.txt")
+    _ = coordinates_to_pdb(coordinates, bed_df, out_pdb, verbose)
+    bed_df["ID"] = range(1, len(bed_df) + 1)
+    bed_df.to_csv(Path(out_txt), sep="\t", header=True, index=False)
 
     if verbose:
         click.echo(f"\n✅ Conversion completed successfully!")
         click.echo(f"Final multi-chain PDB file: {out_pdb}")
-        click.echo(f"\nYou can visualize the structure with PyMOL:")
-        click.echo(f"  pymol {out_pdb}")
+        click.echo(f"Final annotated bins file: {out_txt}\n")
+        click.echo(f"\n🔬 To visualize your chromosome structure:")
+        click.echo(f"  pyastis view {out_pdb} figure.png")
+        click.echo(f"  pyastis visualize {out_pdb}")
+        click.echo(f"  pyastis view-info  # Check PyMOL setup")
