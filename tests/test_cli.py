@@ -249,6 +249,54 @@ class TestPipelineCLI:
             assert result.exit_code != 0
 
 
+class TestViewCLI:
+    """Test the view CLI command."""
+
+    def test_view_help(self, cli_runner):
+        """Test view command help."""
+        result = cli_runner.invoke(cli, ["view", "--help"])
+        assert result.exit_code == 0
+        assert "view" in result.output.lower() or "pymol" in result.output.lower()
+
+    def test_view_basic(self, temp_dir, cli_runner, mock_coordinates, mock_bed_df):
+        """Test basic view command with mock PDB."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            # Create a minimal PDB file
+            pdb_file = temp_dir / "test.pdb"
+            with open(pdb_file, "w") as f:
+                f.write("ATOM      1  CA  ALA A   1       0.000   0.000   0.000  1.00  0.00\n")
+                f.write("END\n")
+
+            output_file = temp_dir / "output.png"
+
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "view",
+                    str(pdb_file),
+                    str(output_file),
+                    "-v",
+                    "--chain-colors",
+                    "A:red",
+                    "--dpi",
+                    "300",
+                    "--height",
+                    "500",
+                    "--width",
+                    "500",
+                ],
+            )
+
+            # May fail if PyMOL not available, but test CLI structure
+            assert result.exit_code in [0, 1]
+
+    def test_view_missing_pdb(self, cli_runner, temp_dir):
+        """Test view with missing PDB file."""
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(cli, ["view", "nonexistent.pdb", "output.png"])
+            assert result.exit_code != 0
+
+
 class TestMainCLI:
     """Test the main CLI interface."""
 

@@ -1,12 +1,114 @@
 """
-View command for pyastis CLI - wraps PyMOL script execution.
+View command for pyastis CLI - uses PyMOL Python API directly.
 """
 
 import click
-import subprocess
-import shutil
 from pathlib import Path
 from typing import Optional, Dict, List
+import pymol
+from pymol import cmd
+
+
+def parse_chain_colors(chain_color_specs: List[str]) -> Dict[str, str]:
+    """
+    Parse chain color specifications.
+
+    Args:
+        chain_color_specs: List of "chain:color" strings
+
+    Returns:
+        Dictionary mapping chain names to colors
+    """
+    chain_colors = {}
+    for spec in chain_color_specs:
+        if ":" not in spec:
+            click.echo(f"⚠️  Warning: Invalid chain color format '{spec}' (expected chain:color)", err=True)
+            continue
+        chain, color = spec.split(":", 1)
+        chain_colors[chain.strip()] = color.strip()
+    return chain_colors
+
+
+def generate_pymol_image(
+    pdb_file: Path,
+    output_file: Path,
+    width: int = 2400,
+    height: int = 1600,
+    dpi: int = 300,
+    chain_colors: Optional[Dict[str, str]] = None,
+    verbose: bool = False,
+) -> bool:
+    """
+    Generate a chromosome structure image using PyMOL Python API.
+
+    Args:
+        pdb_file: Path to PDB file
+        output_file: Path for output image
+        width: Image width in pixels
+        height: Image height in pixels
+        dpi: Image DPI
+        chain_colors: Optional dictionary of chain-to-color mappings
+        verbose: Print detailed progress
+
+    Returns:
+        True if successful, False otherwise
+    """
+    if verbose:
+        click.echo("🔧 Initializing PyMOL...")
+    pymol.pymol_argv = ["pymol", "-c"]
+    pymol.finish_launching()
+    cmd.delete("all")
+
+    # Load structure
+    if verbose:
+        click.echo(f"📂 Loading structure: {pdb_file}")
+    cmd.load(str(pdb_file), "chrom")
+
+    # Initial setup
+    if verbose:
+        click.echo("🎨 Applying visualization settings...")
+    cmd.bg_color("white")
+    cmd.hide("everything")
+    cmd.show("sticks", "chrom and resn BED")
+    cmd.set("stick_radius", 0.015)
+    cmd.set("stick_quality", 10)
+    cmd.color("gray90", "chrom and resn BED")
+
+    # Apply custom chain colors if provided
+    if chain_colors:
+        if verbose:
+            click.echo(f"🎨 Applying chain colors: {chain_colors}")
+        for chain, color in chain_colors.items():
+            selection = f"chrom and chain {chain}"
+            cmd.color(color, selection)
+
+    # Show telomeres as yellow spheres and centromeres as red spheres
+    cmd.show("spheres", "chrom and resn TEL")
+    cmd.set("sphere_scale", 0.01)
+    cmd.color("yellow", "chrom and resn TEL")
+    cmd.show("spheres", "chrom and resn CEN")
+    cmd.color("red", "chrom and resn CEN")
+
+    # Adjust view
+    if verbose:
+        click.echo("📐 Adjusting camera view...")
+    cmd.orient()
+    cmd.zoom("visible")
+
+    # Render and save image
+    if verbose:
+        click.echo(f"🖼️  Rendering image ({width}x{height} @ {dpi} DPI)...")
+    cmd.viewport(width, height)
+    cmd.ray(width, height)
+    cmd.png(str(output_file), dpi=dpi)
+    if verbose:
+        click.echo("✅ Image rendering complete")
+
+    # Cleanup
+    cmd.delete("all")
+    pymol.cmd.quit()
+
+    return True
 
 
 @click.command()
@@ -16,13 +118,20 @@ from typing import Optional, Dict, List
 @click.option("--width", type=int, default=2400, help="Image width in pixels (default: 2400)")
 @click.option("--height", type=int, default=1600, help="Image height in pixels (default: 1600)")
 @click.option("--dpi", type=int, default=300, help="Image DPI (default: 300)")
-@click.option("--verbose", "-v", is_flag=True, help="Show PyMOL command output")
-def view(pdb_file: Path, output_file: Path, chain_colors: List[str], width: int, height: int, dpi: int, verbose: bool):
+@click.option("--verbose", "-v", is_flag=True, help="Show detailed progress")
+@click.option("--script", is_flag=True, help="Only print the script being run without generating an image")
+def view(
+    pdb_file: Path, output_file: Path, chain_colors: List[str], width: int, height: int, dpi: int, verbose: bool, script: bool
+):
     """
-    Generate high-quality chromosome structure images using PyMOL.
+    Generate high-quality chromosome structure images using PyMOL Python API.
 
     PDB_FILE: Path to the PDB file containing the chromosome structure.
     OUTPUT_FILE: Path for the output image (PNG format).
+
+    This command uses PyMOL's Python API to render publication-quality images
+    of chromosome structures with automatic highlighting of telomeres and
+    centromeres.
 
     Examples:
 
@@ -32,90 +141,59 @@ def view(pdb_file: Path, output_file: Path, chain_colors: List[str], width: int,
         # Custom chain colors
         pyastis view structure.pdb figure.png --chain-colors A:red --chain-colors B:blue
 
-        # High resolution
+        # High resolution for publication
         pyastis view structure.pdb figure.png --width 4800 --height 3200 --dpi 600
 
         # With verbose output
         pyastis view structure.pdb figure.png --verbose
     """
-
-    # Check if PyMOL is available
-    pymol_cmd = shutil.which("pymol")
-    if pymol_cmd is None:
-        click.echo("❌ PyMOL not found in PATH", err=True)
-        click.echo("📦 Install PyMOL:")
-        click.echo("   conda install -c conda-forge pymol-open-source")
-        click.echo("   # or follow PyMOL installation instructions")
+    if script:
+        click.echo(f"👀 To visualize the structure in PyMOL, run `pymol` and execute the following commands in PyMol GUI:\n\n```")
+        # display the text in white
+        click.echo(
+            f"""cmd.load(<pdb_file>, "chrom")
+cmd.bg_color("white")
+cmd.hide("everything")
+cmd.show("sticks", "chrom and resn BED")
+cmd.set("stick_radius", 0.015)
+cmd.set("stick_quality", 10)
+cmd.color("gray90", "chrom and resn BED")
+cmd.show("spheres", "chrom and (resn TEL)")
+cmd.set("sphere_scale", 0.01)
+cmd.color("yellow", "chrom and resn TEL")
+cmd.orient()
+cmd.zoom("visible")\n```
+            """
+        )
         return
 
-    # Get the path to the view.py script
-    try:
-        import pyastis
-
-        package_dir = Path(pyastis.__file__).parent
-        view_script = package_dir / "scripts" / "view.py"
-
-        if not view_script.exists():
-            click.echo(f"❌ View script not found: {view_script}", err=True)
-            return
-
-    except Exception as e:
-        click.echo(f"❌ Error locating view script: {e}", err=True)
+    # Validate inputs
+    if width <= 0 or height <= 0:
+        click.echo("❌ Width and height must be positive integers", err=True)
         return
 
-    # Prepare arguments for the PyMOL script
-    script_args = [str(pdb_file), str(output_file)]
+    if dpi <= 0:
+        click.echo("❌ DPI must be a positive integer", err=True)
+        return
 
-    # Add resolution parameters
-    script_args.extend(["--width", str(width)])
-    script_args.extend(["--height", str(height)])
-    script_args.extend(["--dpi", str(dpi)])
+    # Parse chain colors
+    chain_color_dict = parse_chain_colors(chain_colors)
 
-    # Add chain color specifications
-    for chain_color in chain_colors:
-        if ":" not in chain_color:
-            click.echo(f"⚠️  Warning: Invalid chain color format '{chain_color}' (expected chain:color)", err=True)
-            continue
-        script_args.append(chain_color)
-
-    # Build the PyMOL command
-    pymol_command = [pymol_cmd, "-c", str(view_script), "--"] + script_args  # Command line mode (no GUI)
-
-    click.echo(f"🔬 Generating image: {pdb_file} → {output_file}")
-    if chain_colors:
-        click.echo(f"🎨 Chain colors: {', '.join(chain_colors)}")
+    # Display configuration
+    click.echo(f"🔬 Generating image: {pdb_file.name} → {output_file.name}")
+    if chain_color_dict:
+        click.echo(f"🎨 Chain colors: {', '.join(f'{c}:{col}' for c, col in chain_color_dict.items())}")
     click.echo(f"📐 Resolution: {width}x{height} @ {dpi} DPI")
-
-    if verbose:
-        click.echo(f"🚀 Running: {' '.join(pymol_command)}")
-
-    try:
-        # Run PyMOL script
-        result = subprocess.run(pymol_command, capture_output=not verbose, text=True, check=True)
-
-        if verbose and result.stdout:
-            click.echo("PyMOL output:")
-            click.echo(result.stdout)
-
-        # Check if output file was created
-        if output_file.exists():
-            file_size = output_file.stat().st_size
-            click.echo(f"✅ Image generated successfully!")
-            click.echo(f"📁 Output: {output_file.absolute()}")
-            click.echo(f"📊 File size: {file_size / 1024:.1f} KB")
-        else:
-            click.echo("⚠️  PyMOL completed but output file not found", err=True)
-
-    except subprocess.CalledProcessError as e:
-        click.echo(f"❌ PyMOL execution failed (exit code {e.returncode})", err=True)
-        if e.stdout:
-            click.echo("STDOUT:", err=True)
-            click.echo(e.stdout, err=True)
-        if e.stderr:
-            click.echo("STDERR:", err=True)
-            click.echo(e.stderr, err=True)
-        return
-
-    except Exception as e:
-        click.echo(f"❌ Unexpected error: {e}", err=True)
-        return
+    _ = generate_pymol_image(
+        pdb_file=pdb_file,
+        output_file=output_file,
+        width=width,
+        height=height,
+        dpi=dpi,
+        chain_colors=chain_color_dict,
+        verbose=verbose,
+    )
+    file_size = output_file.stat().st_size
+    click.echo(f"✅ Image generated successfully!")
+    click.echo(f"📁 Output: {output_file.absolute()}")
+    click.echo(f"📊 File size: {file_size / 1024:.1f} KB")
