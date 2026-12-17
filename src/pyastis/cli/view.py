@@ -55,7 +55,8 @@ def generate_pymol_image(
     """
     if verbose:
         click.echo("🔧 Initializing PyMOL...")
-    pymol.pymol_argv = ["pymol", "-c"]
+    # pymol reads pymol_argv when it launches, an attribute its module does not declare.
+    pymol.pymol_argv = ["pymol", "-c"]  # ty: ignore[missing-attribute]
     pymol.finish_launching()
     cmd.delete("all")
 

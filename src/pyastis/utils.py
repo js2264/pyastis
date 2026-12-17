@@ -8,7 +8,7 @@ import pyranges as pr
 def mark_telomeres(
     bed_file: Path,
     verbose: bool = True,
-) -> tuple[np.ndarray, pd.DataFrame]:
+) -> pd.DataFrame:
     """
     Add synthetic telomere beads at the ends of each chromosome.
 
@@ -77,7 +77,7 @@ def annotate_bins(
             names=["Chromosome", "Start", "End", "Name"],
             usecols=[0, 1, 2, 3],
         )
-    except:  # pragma: no cover
+    except Exception:  # pragma: no cover
         annot_df = pd.read_csv(
             annotation_file,
             sep="\t",
@@ -156,11 +156,12 @@ def coordinates_to_pdb(
 
     # Check if telomere column exists
     if "is_telomere" in bed_df.columns:
-        bed_df.loc[bed_df["is_telomere"] == True, "res_name"] = "TEL"
+        bed_df.loc[bed_df["is_telomere"].eq(True), "res_name"] = "TEL"
 
     # Check if annotation column exists and override non-telomeres
     if "annotation" in bed_df.columns:
-        mask = (bed_df.get("is_telomere", False) == False) & (bed_df["annotation"].notna()) & (bed_df["annotation"] != "")
+        not_telomere = bed_df["is_telomere"].eq(False) if "is_telomere" in bed_df.columns else True
+        mask = not_telomere & (bed_df["annotation"].notna()) & (bed_df["annotation"] != "")
         if mask.any():
             bed_df.loc[mask, "res_name"] = bed_df.loc[mask, "annotation"].str.split(";").str[0].str[:3].str.upper()
     # Create chain IDs (A-Z, a-z)
@@ -169,7 +170,7 @@ def coordinates_to_pdb(
     for i in range(len(chromosomes)):
         chain_ids.append(chr(ord("A") + i))
 
-    chr_to_chain = dict(zip(chromosomes, chain_ids))
+    chr_to_chain = dict(zip(chromosomes, chain_ids, strict=True))
 
     # Position within chromosome
     bed_df["chr_position"] = bed_df.groupby("chr").cumcount()

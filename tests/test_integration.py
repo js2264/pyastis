@@ -130,7 +130,7 @@ class TestErrorHandlingIntegration:
         # This should handle the mismatch gracefully
         with patch("iced.io.load_lengths", return_value=np.array([50000])):
             try:
-                matrix, lengths = pastis3d.load_contact_data(matrix_file, bed_file, verbose=False)
+                matrix, _lengths = pastis3d.load_contact_data(matrix_file, bed_file, verbose=False)
                 # If successful, verify dimensions
                 assert matrix.shape[0] == matrix.shape[1]
             except (ValueError, IndexError):

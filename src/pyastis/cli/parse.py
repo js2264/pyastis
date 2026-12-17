@@ -85,7 +85,7 @@ def parse(cool_file, resolution, output_prefix, region):
 
         except (ValueError, KeyError) as e:
             click.echo(f"Error parsing region '{region}': {e}", err=True)
-            raise click.Abort()
+            raise click.Abort() from e
     else:
         # Extract bins for all chromosomes
         click.echo("Extracting genomic bins...")

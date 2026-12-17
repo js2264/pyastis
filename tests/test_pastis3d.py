@@ -72,7 +72,7 @@ class TestICENormalization:
     def test_ice_normalization_calls_iced(self, mock_ice, mock_contact_matrix):
         """Test that ICE normalization calls the iced library correctly."""
         mock_ice.return_value = (mock_contact_matrix, np.ones(5))
-        normalized, normed, bias = normalize_contacts(mock_contact_matrix, verbose=False)
+        normalized, _normed, _bias = normalize_contacts(mock_contact_matrix, verbose=False)
         mock_ice.assert_called_once()
         assert np.array_equal(normalized, mock_contact_matrix)
 

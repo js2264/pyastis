@@ -21,8 +21,8 @@ class TestMarkTelomeres:
             chr_indices = result_df[chr_mask].index.tolist()
 
             if len(chr_indices) > 0:
-                assert result_df.loc[chr_indices[0], "is_telomere"] == True
-                assert result_df.loc[chr_indices[-1], "is_telomere"] == True
+                assert result_df.loc[chr_indices[0], "is_telomere"]
+                assert result_df.loc[chr_indices[-1], "is_telomere"]
 
     def test_mark_telomeres_single_bin_chromosome(self, temp_dir):
         """Test telomere marking with single-bin chromosomes."""
