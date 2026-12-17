@@ -78,12 +78,13 @@ dependencies = [
 # Never published (CONVENTIONS.md § 2): `uv sync` installs dev, and
 # `uv run --only-group docs …` the docs alone.
 dev = [
-    "bump-my-version>=1.2",
+    # Deviation: bump-my-version and pre-commit not on Python 3.10, where they
+    # lock the last wcmatch and filelock for 3.10 (11.1, 4.1.0), which have
+    # known vulnerabilities that only releases for 3.11 fix, and which the
+    # dependency review refuses. Releases and the hooks run on the Python of
+    # .python-version, as CI's lint job does.
+    "bump-my-version>=1.2; python_version >= '3.11'",
     "diff-cover>=9",
-    # Deviation: not on Python 3.10, where pre-commit's virtualenv needs a
-    # filelock with known vulnerabilities (4.1.0, the last for 3.10; the fixes
-    # need 3.11), which the dependency review refuses. Development runs on the
-    # Python of .python-version, and CI runs pre-commit there.
     "pre-commit>=4; python_version >= '3.11'",
     "pytest>=8",
     "pytest-cov>=6",
