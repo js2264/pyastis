@@ -64,8 +64,10 @@ jobs:
     # here on its second re-run, so that CI does not fail for want of a runner.
     # Re-runs started by hand always run.
     if: github.triggering_actor != 'github-actions[bot]' || fromJSON(github.run_attempt) < 3
-    # The next Python is allowed to fail.
-    continue-on-error: ${{ matrix.experimental == true }}
+    # Deviation (CONVENTIONS.md § 3 and § 6): no leg for the next Python,
+    # 3.15. pymol-open-source has no wheel for it, and no sdist to build
+    # from, so the leg could only fail (js2264/pyastis#1). Add it back, as
+    # the template writes it, once pymol-open-source has a cp315 wheel.
     strategy:
       fail-fast: false
       matrix:
@@ -74,10 +76,6 @@ jobs:
         include:
           - os: macos-latest
             python-version: "3.14"
-          # The next Python, built from source where it has no wheel yet.
-          - os: ubuntu-latest
-            python-version: "3.15"
-            experimental: true
     steps:
       - uses: actions/checkout@v7
         with:
