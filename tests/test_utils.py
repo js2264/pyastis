@@ -1,10 +1,8 @@
 import numpy as np
 import pandas as pd
 import pytest
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 
-from pyastis.utils import mark_telomeres, annotate_bins, coordinates_to_pdb
+from pyastis.utils import annotate_bins, coordinates_to_pdb, mark_telomeres
 
 
 class TestMarkTelomeres:

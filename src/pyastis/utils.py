@@ -1,14 +1,14 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pyranges as pr
-from pathlib import Path
-from typing import Tuple
 
 
 def mark_telomeres(
     bed_file: Path,
     verbose: bool = True,
-) -> Tuple[np.ndarray, pd.DataFrame]:
+) -> tuple[np.ndarray, pd.DataFrame]:
     """
     Add synthetic telomere beads at the ends of each chromosome.
 
@@ -119,7 +119,7 @@ def annotate_bins(
 
     if verbose:
         annotated_count = ((bed_df[annotation_column] != "") & (bed_df[annotation_column].notna())).sum()
-        print(f"  Annotated {annotated_count}/{len(bed_df)} bins ({annotated_count/len(bed_df)*100:.1f}%)")
+        print(f"  Annotated {annotated_count}/{len(bed_df)} bins ({annotated_count / len(bed_df) * 100:.1f}%)")
 
     return bed_df
 
@@ -210,7 +210,7 @@ def coordinates_to_pdb(
 
             # Write ATOM record
             f.write(
-                f"ATOM  {atom_id:5d}  CA  {res_name} {chain_id}{i+1:4d}    " f"{x:8.3f}{y:8.3f}{z:8.3f}  1.00 20.00           C\n"
+                f"ATOM  {atom_id:5d}  CA  {res_name} {chain_id}{i + 1:4d}    {x:8.3f}{y:8.3f}{z:8.3f}  1.00 20.00           C\n"
             )
 
             # Add CONECT record for consecutive beads in same chromosome

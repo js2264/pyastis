@@ -2,14 +2,14 @@
 View command for pyastis CLI - uses PyMOL Python API directly.
 """
 
-import click
 from pathlib import Path
-from typing import Optional, Dict, List
+
+import click
 import pymol
 from pymol import cmd
 
 
-def parse_chain_colors(chain_color_specs: List[str]) -> Dict[str, str]:
+def parse_chain_colors(chain_color_specs: list[str]) -> dict[str, str]:
     """
     Parse chain color specifications.
 
@@ -35,7 +35,7 @@ def generate_pymol_image(
     width: int = 2400,
     height: int = 1600,
     dpi: int = 300,
-    chain_colors: Optional[Dict[str, str]] = None,
+    chain_colors: dict[str, str] | None = None,
     verbose: bool = False,
 ) -> bool:
     """
@@ -121,7 +121,7 @@ def generate_pymol_image(
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed progress")
 @click.option("--script", is_flag=True, help="Only print the script being run without generating an image")
 def view(
-    pdb_file: Path, output_file: Path, chain_colors: List[str], width: int, height: int, dpi: int, verbose: bool, script: bool
+    pdb_file: Path, output_file: Path, chain_colors: list[str], width: int, height: int, dpi: int, verbose: bool, script: bool
 ):
     """
     Generate high-quality chromosome structure images using PyMOL Python API.
@@ -148,10 +148,10 @@ def view(
         pyastis view structure.pdb figure.png --verbose
     """
     if script:
-        click.echo(f"👀 To visualize the structure in PyMOL, run `pymol` and execute the following commands in PyMol GUI:\n\n```")
+        click.echo("👀 To visualize the structure in PyMOL, run `pymol` and execute the following commands in PyMol GUI:\n\n```")
         # display the text in white
         click.echo(
-            f"""cmd.load(<pdb_file>, "chrom")
+            """cmd.load(<pdb_file>, "chrom")
 cmd.bg_color("white")
 cmd.hide("everything")
 cmd.show("sticks", "chrom and resn BED")
@@ -194,6 +194,6 @@ cmd.zoom("visible")\n```
         verbose=verbose,
     )
     file_size = output_file.stat().st_size
-    click.echo(f"✅ Image generated successfully!")
+    click.echo("✅ Image generated successfully!")
     click.echo(f"📁 Output: {output_file.absolute()}")
     click.echo(f"📊 File size: {file_size / 1024:.1f} KB")

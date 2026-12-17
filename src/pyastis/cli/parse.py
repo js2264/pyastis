@@ -54,7 +54,7 @@ def parse(cool_file, resolution, output_prefix, region):
             cool_path = f"{cool_file}::/resolutions/{resolution}"
         else:
             click.echo(
-                f"Warning: --resolution specified but file doesn't appear to be .mcool",
+                "Warning: --resolution specified but file doesn't appear to be .mcool",
                 err=True,
             )
 

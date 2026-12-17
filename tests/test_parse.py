@@ -1,6 +1,5 @@
-import pytest
 from pathlib import Path
-from click.testing import CliRunner
+
 from pyastis.cli import cli
 
 

@@ -1,18 +1,15 @@
-import numpy as np
-import pandas as pd
 from pathlib import Path
-from scipy import sparse
-from typing import Tuple, Optional, Union
 
 import iced
+import numpy as np
+import pandas as pd
 from iced import io
-from pastis.optimization import mds
 from pastis import dispersion
-from pastis.optimization import negative_binomial_structure
-from pastis.optimization import poisson_structure
+from pastis.optimization import mds, negative_binomial_structure, poisson_structure
+from scipy import sparse
 
 
-def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -> Tuple[sparse.coo_matrix, np.ndarray]:
+def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -> tuple[sparse.coo_matrix, np.ndarray]:
     """
     Load contact matrix and chromosome lengths from files.
 
@@ -63,7 +60,7 @@ def normalize_contacts(
     percentage_to_filter: float = 0.02,
     max_ice_iter: int = 300,
     verbose: bool = True,
-) -> Tuple[sparse.coo_matrix, sparse.coo_matrix, np.ndarray]:
+) -> tuple[sparse.coo_matrix, sparse.coo_matrix, np.ndarray]:
     """
     Normalize contact matrix using ICE normalization.
 
@@ -109,7 +106,7 @@ def mds_structure(
 
 def refine_structure(
     counts: sparse.coo_matrix,
-    coordinates_mds: Union[np.ndarray, None],
+    coordinates_mds: np.ndarray | None,
     lengths: np.ndarray,
     bias: np.ndarray,
     method: str = "negative_binomial",
@@ -201,7 +198,7 @@ def build_3d_structure(
     seed: int = 0,
     mds_only: bool = False,
     verbose: bool = True,
-) -> tuple[Path, Optional[Path]]:
+) -> tuple[Path, Path | None]:
     """
     Complete pipeline to build 3D genome structure from contact matrix.
 

@@ -1,12 +1,11 @@
-import pytest
+from unittest.mock import patch
+
 import numpy as np
 import pandas as pd
-from pathlib import Path
-from click.testing import CliRunner
-from unittest.mock import patch, MagicMock
+import pytest
 
+from pyastis import pastis3d
 from pyastis.cli import cli
-from pyastis import pastis3d, utils
 
 
 class TestEndToEndWorkflow:
@@ -84,7 +83,8 @@ class TestEndToEndWorkflow:
                 # Step 3: Convert (if model succeeded)
                 if model_result.exit_code == 0:
                     convert_result = cli_runner.invoke(
-                        cli, ["convert", "modeled.mds.txt", "parsed.bins.bed", "final.pdb"]  # or .nb.txt depending on method
+                        cli,
+                        ["convert", "modeled.mds.txt", "parsed.bins.bed", "final.pdb"],  # or .nb.txt depending on method
                     )
 
                     assert isinstance(convert_result.exit_code, int)

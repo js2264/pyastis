@@ -1,6 +1,3 @@
-import pytest
-from pathlib import Path
-from click.testing import CliRunner
 from pyastis.cli import cli
 
 
@@ -324,4 +321,3 @@ class TestMainCLI:
 
 
 # Import pandas for the test that uses it
-import pandas as pd

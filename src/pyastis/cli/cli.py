@@ -3,9 +3,9 @@
 import cloup
 
 from .. import __version__
-from .parse import parse
-from .model import model
 from .convert import convert
+from .model import model
+from .parse import parse
 from .pipeline import pipeline
 from .view import view
 

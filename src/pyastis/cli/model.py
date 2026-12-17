@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-import cloup
 import click
+import cloup
 
 from ..pastis3d import build_3d_structure
 
@@ -104,7 +104,7 @@ def model(
     verbose = not quiet
 
     if verbose:
-        click.echo(f"Starting Pastis 3D structure inference...")
+        click.echo("Starting Pastis 3D structure inference...")
         click.echo(f"Matrix file: {matrix_file}")
         click.echo(f"BED file: {bed_file}")
         click.echo(f"Output prefix: {output_prefix}")
@@ -112,9 +112,7 @@ def model(
         mode = "MDS-only" if mds_only else f"MDS + {method}"
         click.echo(f"Mode: {mode}")
         if not mds_only:
-            click.echo(
-                f"Parameters: alpha={alpha}, beta={beta}, filter={percentage_to_filter}"
-            )
+            click.echo(f"Parameters: alpha={alpha}, beta={beta}, filter={percentage_to_filter}")
 
     # Run the complete pipeline
     coordinates = build_3d_structure(
@@ -132,5 +130,5 @@ def model(
     )
 
     if verbose:
-        click.echo(f"\n✅ Pastis modeling completed successfully!")
+        click.echo("\n✅ Pastis modeling completed successfully!")
         click.echo(f"Final 3D coordinates file: {coordinates}")

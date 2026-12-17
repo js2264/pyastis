@@ -1,15 +1,14 @@
 """Pipeline command for executing the complete pyastis workflow."""
 
-from pathlib import Path
 import tempfile
-import os
+from pathlib import Path
 
-import cloup
 import click
+import cloup
 
-from .parse import parse
-from .model import model
 from .convert import convert
+from .model import model
+from .parse import parse
 
 
 @cloup.command()
@@ -245,13 +244,13 @@ def pipeline(
 
     if verbose:
         click.echo("\n✅ Pipeline completed successfully!")
-        click.echo(f"📄 Output files:")
+        click.echo("📄 Output files:")
         click.echo(f"  {Path(output_prefix).with_suffix('.mds.pdb')}")
         if not mds_only:
             click.echo(f"  {Path(output_prefix).with_suffix(f'.{method}.pdb')}")
 
         if keep_intermediate:
-            click.echo(f"📁 Intermediate files:")
+            click.echo("📁 Intermediate files:")
             click.echo(f"  {Path(output_prefix).with_suffix('.matrix.txt')}")
             click.echo(f"  {Path(output_prefix).with_suffix('.bins.bed')}")
             click.echo(f"  {Path(output_prefix).with_suffix('.mds.txt')}")

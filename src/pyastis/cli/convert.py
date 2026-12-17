@@ -2,11 +2,11 @@
 
 from pathlib import Path
 
-import cloup
 import click
+import cloup
 import numpy as np
 
-from ..utils import annotate_bins, mark_telomeres, coordinates_to_pdb
+from ..utils import annotate_bins, coordinates_to_pdb, mark_telomeres
 
 
 @cloup.command()
@@ -55,7 +55,7 @@ def convert(
     verbose = not quiet
 
     if verbose:
-        click.echo(f"Converting 3D coordinates to PDB format...")
+        click.echo("Converting 3D coordinates to PDB format...")
         click.echo(f"Coordinates file: {coordinates_file}")
         click.echo(f"BED file: {bed_file}")
         click.echo(f"Output prefix: {output_prefix}")
@@ -66,7 +66,7 @@ def convert(
     # Annotate from annotation file if provided
     if annotations is not None:
         if verbose:
-            click.echo(f"Annotating genomic bins from BED file...")
+            click.echo("Annotating genomic bins from BED file...")
         bed_df = annotate_bins(
             bed_df,
             annotation_file=Path(annotations),
@@ -84,10 +84,10 @@ def convert(
     bed_df.to_csv(Path(out_txt), sep="\t", header=True, index=False)
 
     if verbose:
-        click.echo(f"\n✅ Conversion completed successfully!")
+        click.echo("\n✅ Conversion completed successfully!")
         click.echo(f"Final multi-chain PDB file: {out_pdb}")
         click.echo(f"Final annotated bins file: {out_txt}\n")
-        click.echo(f"\n🔬 To visualize your chromosome structure:")
+        click.echo("\n🔬 To visualize your chromosome structure:")
         click.echo(f"  pyastis view {out_pdb} figure.png")
         click.echo(f"  pyastis visualize {out_pdb}")
-        click.echo(f"  pyastis view-info  # Check PyMOL setup")
+        click.echo("  pyastis view-info  # Check PyMOL setup")

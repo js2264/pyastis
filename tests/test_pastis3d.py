@@ -1,10 +1,11 @@
 from pathlib import PosixPath
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 from scipy import sparse
-from unittest.mock import patch
 
-from pyastis.pastis3d import load_contact_data, build_3d_structure, normalize_contacts
+from pyastis.pastis3d import build_3d_structure, load_contact_data, normalize_contacts
 
 
 class TestLoadContactData:
