@@ -2,8 +2,9 @@ name: CI
 
 # CONVENTIONS.md § 6: lint, test on every supported Python, the dependency
 # bounds, and the wheel installed as a user installs it, with a wheel for every
-# platform. On pushes to main, every pull request, by hand and every week.
-# release.yml does not run it again on a tag (CONVENTIONS.md § 14).
+# platform; MultiQC on the test data's reports. On pushes to main, every pull
+# request, by hand and every week. release.yml does not run it again on a tag
+# (CONVENTIONS.md § 14).
 on:
   push:
     branches: [main]
@@ -94,6 +95,30 @@ jobs:
 
       - name: The tests, with coverage
         run: uv run --locked pytest
+
+      # CONVENTIONS.md § 12: MultiQC reads the reports of runs of the test
+      # data. Its General Statistics must give each sample a row in which a
+      # column of pyastis's report is filled; --strict fails when a
+      # module breaks. One leg only: the newest Python, on Linux.
+      - name: The reports, through MultiQC
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
+        run: |
+          # cli COMMAND ARGS: a command of the locked environment.
+          cli() { uv run --locked "$@"; }
+          export REPORTS="$RUNNER_TEMP/reports"
+          mkdir -p "$REPORTS"
+          cli pyastis pipeline data/7E45DD.cool "$REPORTS/chrI" -R chrI:0-230000 --method poisson --seed 1 -q
+          cli pyastis pipeline data/7E45DD.mcool "$REPORTS/chrXVI" -r 16000 -R chrXVI:1-600000 --mds-only --seed 1 -q
+          uvx --from multiqc==1.35 multiqc "$REPORTS" --outdir "$RUNNER_TEMP/multiqc" --strict --no-ansi --quiet
+          stats="$RUNNER_TEMP/multiqc/multiqc_data/multiqc_general_stats.txt"
+          cat "$stats"
+          for sample in chrI chrXVI; do
+            awk -F '\t' -v sample="$sample" -v ours="custom_content_pyastis-" '
+              NR == 1 { for (i = 2; i <= NF; i++) if (index($i, ours) == 1) column[i] = 1; next }
+              $1 == sample { for (i in column) if ($i != "") found = 1 }
+              END { exit !found }
+            ' "$stats" || { echo "::error::MultiQC's General Statistics have no row for $sample with pyastis's columns"; exit 1; }
+          done
 
       # One leg only: the newest Python, on Linux.
       - name: Coverage to Codecov

@@ -8,6 +8,18 @@ follow [semantic versioning](https://semver.org).
 
 ### Added
 
+- `pyastis pipeline` writes the log of its run beside its outputs,
+  `<sample>.pyastis_<YYYYMMDDHHMMSS>.log`: hicstuff's header (the version, the
+  date, the command line and every parameter), then every message of the run.
+- The report of a run: `pyastis pipeline` writes it at its end, and the new
+  `pyastis report` writes it from what a run left. `<sample>.report.txt` holds
+  its numbers, `<sample>.report_mqc.yaml` its row of MultiQC's General
+  Statistics, and `<sample>.report.html` a page with the structures in 3D.
+  jinja2 (3.1 or newer) and pyyaml (6.0.2 or newer) are new dependencies.
+- `-v/--verbose` (debug messages) and `-q/--quiet` (warnings and errors only)
+  on every command.
+- The PDB files name the chromosome and the bins of each chain, in a
+  `REMARK 4` line.
 - Python 3.11 to 3.14 are supported: pyastis needs Python 3.10 or newer. On
   3.12 and newer it installs setuptools, since pastis imports `distutils`.
 - The documentation site, <https://js2264.github.io/pyastis/>, with the
@@ -15,6 +27,11 @@ follow [semantic versioning](https://semver.org).
 
 ### Changed
 
+- The commands' messages go through logging, to stderr, as `LEVEL :: message`,
+  without the emojis; `-q` keeps warnings and errors. `view --script` still
+  prints its PyMOL commands on stdout.
+- `pyastis view` refuses a width, a height or a resolution below 1 as a usage
+  error (exit code 2), where it printed an error and exited with 0.
 - Python 3.9 is no longer supported.
 - Every dependency has a floor, the oldest version the tests pass with: numpy
   2.0 (which pymol-open-source requires), pandas 2.2.2, scipy 1.13, cooler

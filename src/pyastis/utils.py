@@ -1,8 +1,16 @@
+import logging
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pyranges as pr
+
+logger = logging.getLogger(__name__)
+
+
+def _tell(verbose: bool, message: str) -> None:
+    """Log a step of the work: at INFO when verbose, at DEBUG otherwise."""
+    logger.log(logging.INFO if verbose else logging.DEBUG, message)
 
 
 def mark_telomeres(
@@ -14,13 +22,12 @@ def mark_telomeres(
 
     Args:
         bed_file: BED file with genomic bins
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         BED DataFrame with an additional 'is_telomere' column
     """
-    if verbose:
-        print("\nAdding telomere beads...")
+    _tell(verbose, "Adding telomere beads...")
 
     # Parse BED file
     bed_df = pd.read_csv(bed_file, sep="\t", header=None, names=["chr", "start", "stop"])
@@ -37,9 +44,8 @@ def mark_telomeres(
             bed_df.loc[chr_indices[0], "is_telomere"] = True  # First
             bed_df.loc[chr_indices[-1], "is_telomere"] = True  # Last
 
-    if verbose:
-        n_telomeres = bed_df["is_telomere"].sum()
-        print(f"Marked {n_telomeres} telomere beads (first and last of each chromosome)")
+    n_telomeres = bed_df["is_telomere"].sum()
+    _tell(verbose, f"Marked {n_telomeres} telomere beads (first and last of each chromosome)")
 
     return bed_df
 
@@ -57,7 +63,7 @@ def annotate_bins(
         bed_df: BED DataFrame with genomic bins
         annotation_file: Path to BED file with annotations
         annotation_column: Name of column to add with annotations
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         BED DataFrame with additional annotation column
@@ -65,8 +71,7 @@ def annotate_bins(
     if not annotation_file.is_file():
         raise FileNotFoundError(f"Annotation BED file not found: {annotation_file}")  # pragma: no cover
 
-    if verbose:
-        print(f"\nAnnotating overlaps with {annotation_file}")
+    _tell(verbose, f"Annotating overlaps with {annotation_file}")
 
     # Try to read annotation file with optional 4th column
     try:
@@ -86,10 +91,8 @@ def annotate_bins(
         )
         annot_df["Name"] = annot_df.apply(lambda row: f"{row['Chromosome']}:{row['Start']}-{row['End']}", axis=1)
 
-    if verbose:
-        print(f"  Loaded {len(bed_df)} genomic bins")
-        print(f"  Loaded {len(annot_df)} annotation features")
-        print(f"  Chromosomes in annotations: {sorted(annot_df['Chromosome'].unique())}")
+    logger.debug(f"Loaded {len(bed_df)} genomic bins and {len(annot_df)} annotation features")
+    logger.debug(f"Chromosomes in annotations: {sorted(annot_df['Chromosome'].unique())}")
 
     # Create PyRanges objects
     bed_df = bed_df.rename(columns={"chr": "Chromosome", "start": "Start", "stop": "End"})
@@ -117,9 +120,8 @@ def annotate_bins(
     # Convert back to original column names
     bed_df = bed_df.rename(columns={"Chromosome": "chr", "Start": "start", "End": "stop"})
 
-    if verbose:
-        annotated_count = ((bed_df[annotation_column] != "") & (bed_df[annotation_column].notna())).sum()
-        print(f"  Annotated {annotated_count}/{len(bed_df)} bins ({annotated_count / len(bed_df) * 100:.1f}%)")
+    annotated_count = ((bed_df[annotation_column] != "") & (bed_df[annotation_column].notna())).sum()
+    _tell(verbose, f"Annotated {annotated_count}/{len(bed_df)} bins ({annotated_count / len(bed_df) * 100:.1f}%)")
 
     return bed_df
 
@@ -138,7 +140,7 @@ def coordinates_to_pdb(
         coordinates: 3D coordinates array (n_bins x 3)
         bed_df: DataFrame with genomic bins
         output_file: Output PDB file path
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         Path to the created PDB file
@@ -175,18 +177,21 @@ def coordinates_to_pdb(
     # Position within chromosome
     bed_df["chr_position"] = bed_df.groupby("chr").cumcount()
 
-    if verbose:
-        print(f"\nWriting PDB structure to {output_file}")
-        print(f"  Total beads: {len(bed_df)}")
-        print(f"  Valid coordinates: {bed_df['has_coords'].sum()}")
-        res_counts = bed_df["res_name"].value_counts()
-        for res_name, count in res_counts.items():
-            print(f"  {res_name} residues: {count}")
+    _tell(
+        verbose, f"Writing PDB structure to {output_file}: {bed_df['has_coords'].sum()} of {len(bed_df)} beads with coordinates"
+    )
+    res_counts = bed_df["res_name"].value_counts()
+    for res_name, count in res_counts.items():
+        logger.debug(f"{res_name} residues: {count}")
 
-        for chr_name, chain_id in chr_to_chain.items():
-            chr_data = bed_df[bed_df["chr"] == chr_name]
-            tel_count = chr_data["is_telomere"].sum()
-            print(f"  {chr_name} -> {chain_id} ({len(chr_data)} beads, {tel_count} telomeres)")
+    # The bins of each chromosome, as the residue numbers of its chain: the
+    # bin's rank in the file, from 1 (REMARK 4 of the PDB file).
+    chromosome_of_bin = bed_df["chr"].to_numpy()
+    chain_bins = {}
+    for chr_name, chain_id in chr_to_chain.items():
+        positions = np.flatnonzero(chromosome_of_bin == chr_name)
+        chain_bins[chain_id] = (chr_name, int(positions[0]) + 1, int(positions[-1]) + 1)
+        logger.debug(f"{chr_name} -> chain {chain_id} ({len(positions)} beads)")
 
     # Write PDB
     atom_id = 1
@@ -197,6 +202,8 @@ def coordinates_to_pdb(
         f.write("REMARK   1 Generated by pyastis\n")
         f.write("REMARK   2 Each bead represents one genomic bin\n")
         f.write("REMARK   3 Different chains represent different chromosomes\n")
+        for chain_id, (chr_name, first, last) in chain_bins.items():
+            f.write(f"REMARK   4 Chain {chain_id}: {chr_name}, bins {first}-{last}\n")
 
         prev_atom_id = None
         prev_chain = None
@@ -227,7 +234,6 @@ def coordinates_to_pdb(
             f.write(f"CONECT{atom1:5d}{atom2:5d}\n")
         f.write("END\n")
 
-    if verbose:
-        print(f"Created multi-chain PDB file: {output_file}")
+    _tell(verbose, f"Created multi-chain PDB file: {output_file}")
 
     return output_file

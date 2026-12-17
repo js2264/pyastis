@@ -29,6 +29,9 @@ uv run bump-my-version bump minor               # a release (docs/contributing.m
 
 ```text
 src/pyastis/                 the package: pastis3d.py (the model), utils.py (bins, PDB), cli/
+src/pyastis/log.py           logging: stderr for every command, the log file of a pipeline run
+src/pyastis/report.py        the report of a run; its page is templates/report.html.j2
+src/pyastis/_report/         chromokit's report kit: never edited (chromokit sync replaces it)
 tests/                       pytest
 data/                        the test data, and the documentation's examples (its 24 MB .mcool stays out of the sdist)
 docs/                        the site's pages; docs/cli.md is the command line's reference
@@ -48,15 +51,22 @@ docs/                        the site's pages; docs/cli.md is the command line's
   `uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=80`.
 - **The command line is tested in-process**, with click's `CliRunner`; a
   subprocess is for third-party programs only.
-- **Diagnostics go through logging** (`logging.getLogger("pyastis")`),
-  never `print`, in new code. The existing commands still print their
-  progress (`print`, `click.echo`); moving them is a change of its own.
+- **Diagnostics go through logging** (`logging.getLogger(__name__)`, under
+  `pyastis`), never `print` or `click.echo`, which is for a command's own
+  output (`view --script`). Only the command line attaches handlers
+  (`pyastis.log.configure`); only `pipeline` writes a log file
+  (CONVENTIONS.md § 11).
+- **The log and the report are interface:** the log's name, its header's keys,
+  the two lines `report` reads (`pyastis.log.CONTACT_MAP_LINE`,
+  `FILTERED_LINE`), and the report's keys and MultiQC columns change only with
+  a changelog entry; changing or removing a key or a column raises
+  `pyastis.report.FORMAT_VERSION`, and `docs/formats.md` follows.
 - **Nothing a user calls is renamed** (commands, options, output files,
   modules): an alias is added instead.
 - **chromokit's files are never edited**: `overrides/`,
-  `docs/stylesheets/chromokit.css` and `docs/javascripts/chromokit.js`,
-  which `chromokit.json` lists and `npx github:js2264/chromokit check`
-  verifies. The template's files take their
+  `docs/stylesheets/chromokit.css`, `docs/javascripts/chromokit.js` and
+  `src/pyastis/_report/`, which `chromokit.json` lists and `npx
+  github:js2264/chromokit check` verifies. The template's files take their
   changes from `uvx copier update`.
 
 ## pastis

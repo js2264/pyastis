@@ -23,8 +23,14 @@ centromere's bead is named `CEN` in them, after `data/S288c_centromeres.bed`.
 `view` renders the refined one to `figure.png`, its telomeres in yellow and
 its centromere in red.
 
-Without `--region`, it models the whole genome; with `--mds-only`, it stops
-at the MDS structure, in seconds.
+The run also leaves its log, `out.pyastis_<YYYYMMDDHHMMSS>.log`, and its
+report: `out.report.html`, a page with its numbers and its structures in 3D,
+`out.report.txt`, the same numbers for scripts, and `out.report_mqc.yaml`, for
+[MultiQC](https://multiqc.info) (`multiqc .` gathers the runs of a folder into
+one table).
+
+Without `--region`, it models the whole genome, which takes minutes rather
+than seconds; with `--mds-only`, it stops at the MDS structure.
 
 ## Step by step
 
@@ -38,6 +44,8 @@ pyastis view out.poisson.pdb figure.png
 ```
 
 `--method negative_binomial`, the default, refines the structure with the
-negative binomial model instead, into `out.nb.txt`. The
+negative binomial model instead, into `out.nb.txt`. These commands write no
+log; `pyastis report out` writes the run's report from its PDB files all the
+same. The
 [command line](cli.md) lists every option, and [file formats](formats.md) what
 each file holds.

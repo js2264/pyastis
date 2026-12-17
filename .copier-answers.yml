@@ -48,7 +48,12 @@ keywords:
 license: CC-BY-NC-4.0
 line_length: 130
 maintainers: []
-multiqc_run: ''
+multiqc_run: |
+  cli pyastis pipeline data/7E45DD.cool "$REPORTS/chrI" -R chrI:0-230000 --method poisson --seed 1 -q
+  cli pyastis pipeline data/7E45DD.mcool "$REPORTS/chrXVI" -r 16000 -R chrXVI:1-600000 --mds-only --seed 1 -q
+multiqc_samples:
+- chrI
+- chrXVI
 next_python_apt: ''
 owner: js2264
 package: pyastis

@@ -12,10 +12,25 @@ with a table whose first column lists its options, short form first:
 `pyastis --version` prints the version, and `pyastis <command> --help` a
 command's options.
 
+## Conventions
+
+Every command tells what it does on stderr, one line per message
+(`INFO :: Writing bins to pre.bins.bed`), and takes these options:
+
+| Option | Description |
+|---|---|
+| `-v, --verbose` | Debug messages too: the files written on the way, the details of each step. |
+| `-q, --quiet` | Warnings and errors only: no progress messages. |
+
+Only `pipeline` writes a log file, beside its outputs; the other commands
+write none (see [Logs](formats.md#logs)). Exit codes are 0 for success, 1 for
+an error and 2 for a wrong command line.
+
 ## Commands
 
 The four steps from a contact map to a picture are `parse`, `model`, `convert`
-and `view`. `pipeline` runs the first three in one go.
+and `view`. `pipeline` runs the first three in one go, and writes its log and
+its report; `report` writes the report of a run again.
 
 ```mermaid
 flowchart LR
@@ -28,8 +43,10 @@ flowchart LR
 ### `pipeline` { #pipeline }
 
 `pyastis pipeline COOL_FILE OUTPUT_PREFIX`: parses a `.cool` or `.mcool` file,
-models its 3D structure, and writes it as PDB files, in one command. The
-intermediate files go in a temporary directory, unless `--keep-intermediate`.
+models its 3D structure, and writes it as PDB files, in one command, then the
+report of the run. The intermediate files go in a temporary directory, unless
+`--keep-intermediate`. The run's sample is the prefix's name: `results/S1` is
+the sample `S1`, whose files go in `results/`.
 
 | Option | Default | Description |
 |---|---|---|
@@ -44,7 +61,8 @@ intermediate files go in a temporary directory, unless `--keep-intermediate`.
 | `-m, --mds-only` | off | The MDS structure only, without refinement: faster, less accurate. |
 | `--annotations FILE` | — | A BED file whose features name the beads they overlap in the PDB files (centromeres, for instance). |
 | `-k, --keep-intermediate` | off | Keep the intermediate files: `<prefix>.matrix.txt`, `<prefix>.bins.bed` and the coordinates (`<prefix>.mds.txt`, …). |
-| `-q, --quiet` | off | No progress messages. |
+| `-v, --verbose` | off | Debug messages too, on stderr and in the log file. |
+| `-q, --quiet` | off | Warnings and errors only on stderr; the log file keeps every message. |
 
 It writes `<prefix>.mds.pdb` and `<prefix>.mds.txt`, from the MDS structure,
 and, unless `--mds-only`, `<prefix>.nb.pdb` and `<prefix>.nb.txt` (negative
@@ -53,6 +71,13 @@ one. These `.txt` files are the beads' tables, as `convert` writes them (see
 [File formats](formats.md#the-beads-table)). With `--keep-intermediate`, the
 coordinates that `model` wrote are copied to the same two names, over the
 beads' tables.
+
+Then, beside them:
+
+- the report of the run, as [`report`](#report) writes it:
+  `<sample>.report.txt`, `<sample>.report_mqc.yaml` and `<sample>.report.html`;
+- its log, `<sample>.pyastis_<YYYYMMDDHHMMSS>.log`, timed when the run started
+  (see [Logs](formats.md#logs)).
 
 ```bash
 # Chromosome XVI of the test data, at 16 kb, modelled with the Poisson model,
@@ -93,7 +118,8 @@ then refines it with a Poisson or a negative binomial model.
 | `-s, --seed INTEGER` | 0 | The random seed, for reproducible structures. |
 | `--method [poisson\|negative_binomial]` | negative_binomial | The statistical model that refines the MDS structure. |
 | `-m, --mds-only` | off | The MDS structure only, without refinement: faster, less accurate. |
-| `-q, --quiet` | off | No progress messages. |
+| `-v, --verbose` | off | Debug messages too. |
+| `-q, --quiet` | off | Warnings and errors only. |
 
 It writes `<prefix>.mds.txt` and, unless `--mds-only`, `<prefix>.nb.txt`
 (negative binomial) or `<prefix>.poisson.txt`: one bead per line, its x, y and
@@ -112,7 +138,8 @@ connected in order.
 | Option | Default | Description |
 |---|---|---|
 | `-a, --annotations FILE` | — | A BED file whose features name the beads they overlap (centromeres, for instance). |
-| `-q, --quiet` | off | No progress messages. |
+| `-v, --verbose` | off | Debug messages too. |
+| `-q, --quiet` | off | Warnings and errors only. |
 
 It writes `<prefix>.pdb` and `<prefix>.txt`, the beads' table.
 
@@ -128,13 +155,38 @@ PyMOL, the telomeres in yellow and the centromeres in red.
 | Option | Default | Description |
 |---|---|---|
 | `--chain-colors TEXT` | — | A chain's colour, `chain:colour` (`A:red`), a PyMOL colour name. Repeat it for several chains. |
-| `--width INTEGER` | 2400 | The image's width, in pixels. |
-| `--height INTEGER` | 1600 | The image's height, in pixels. |
-| `--dpi INTEGER` | 300 | The image's resolution, in dots per inch. |
-| `-v, --verbose` | off | Every step, as it goes. |
+| `--width INTEGER` | 2400 | The image's width, in pixels, 1 or more. |
+| `--height INTEGER` | 1600 | The image's height, in pixels, 1 or more. |
+| `--dpi INTEGER` | 300 | The image's resolution, in dots per inch, 1 or more. |
+| `-v, --verbose` | off | Every step of the rendering, as it goes, and debug messages. |
 | `--script` | off | Print the PyMOL commands that render the structure, to paste in PyMOL's window, and render nothing. |
 
 ```bash
 pyastis view out.poisson.pdb figure.png
 pyastis view out.poisson.pdb figure.png --chain-colors A:red --chain-colors B:blue
+```
+
+### `report` { #report }
+
+`pyastis report OUTPUT_PREFIX`: writes the report of a run from what it left
+beside its output prefix, and never runs the analysis again: its structures
+(`<prefix>.mds.pdb`, and `<prefix>.nb.pdb` or `<prefix>.poisson.pdb`) and its
+log, if any. `pipeline` writes the same report at its end; `report` writes it
+again, or writes one for a run made with `parse`, `model` and `convert`, whose
+report then misses what only a log says (the run's parameters, the contacts,
+the filtered bins).
+
+| Option | Default | Description |
+|---|---|---|
+| `--force` | off | Replace the report of an earlier run of the prefix, which `report` otherwise refuses to overwrite. |
+
+It writes, beside the structures, named after the sample:
+`<sample>.report.txt`, every number of the report;
+`<sample>.report_mqc.yaml`, the sample's row of [MultiQC](https://multiqc.info)'s
+General Statistics table; and `<sample>.report.html`, a page with the
+structures in 3D (see [the report of a run](formats.md#the-report-of-a-run)).
+
+```bash
+pyastis report out --force
+multiqc .     # one row per run, from their report_mqc.yaml
 ```

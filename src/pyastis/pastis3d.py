@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import iced
@@ -8,9 +9,18 @@ from pastis import dispersion
 from pastis.optimization import mds, negative_binomial_structure, poisson_structure
 from scipy import sparse
 
+from .log import CONTACT_MAP_LINE, FILTERED_LINE
+
+logger = logging.getLogger(__name__)
+
 #: The suffix of each method's refined coordinates, and of every file made from
 #: them: <prefix>.nb.txt and <prefix>.nb.pdb, <prefix>.poisson.txt and <prefix>.poisson.pdb.
 METHOD_SUFFIXES = {"negative_binomial": "nb", "poisson": "poisson"}
+
+
+def _tell(verbose: bool, message: str) -> None:
+    """Log a step of the work: at INFO when verbose, at DEBUG otherwise."""
+    logger.log(logging.INFO if verbose else logging.DEBUG, message)
 
 
 def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -> tuple[sparse.coo_matrix, np.ndarray]:
@@ -20,7 +30,7 @@ def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -
     Args:
         matrix_file: Path to contact matrix file (.txt)
         bed_file: Path to BED file with genomic bins
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         Tuple of (contact matrix as COO sparse matrix, chromosome lengths array)
@@ -34,8 +44,7 @@ def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -
     if not bed_file.is_file():
         raise FileNotFoundError(f"BED file not found: {bed_file}")  # pragma: no cover
 
-    if verbose:
-        print(f"Loading data from {matrix_file} and {bed_file}")
+    _tell(verbose, f"Loading data from {matrix_file} and {bed_file}")
 
     # Load chromosome lengths
     lengths = io.load_lengths(str(bed_file))
@@ -52,9 +61,9 @@ def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -
     counts.eliminate_zeros()
     counts = counts.tocoo()
 
-    if verbose:
-        print(f"Matrix shape: {counts.shape}")
-        print(f"Number of non-zero entries: {counts.nnz}")
+    contacts = round(float(sparse.triu(counts, k=1).sum()))
+    _tell(verbose, CONTACT_MAP_LINE.format(bins=counts.shape[0], contacts=contacts))
+    logger.debug(f"Matrix shape: {counts.shape}, {counts.nnz} non-zero entries")
 
     return counts, lengths
 
@@ -72,15 +81,16 @@ def normalize_contacts(
         counts: Contact matrix as COO sparse matrix
         percentage_to_filter: Percentage of low-count bins to filter
         max_ice_iter: Maximum iterations for ICE normalization
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         Tuple of (filtered counts, normalized matrix, bias vector)
     """
-    if verbose:
-        print("Filtering low-count bins and normalizing with ICE...")
+    _tell(verbose, "Filtering low-count bins and normalizing with ICE...")
 
     counts_filtered = iced.filter.filter_low_counts(counts, percentage=percentage_to_filter, sparsity=False)
+    filtered = int((np.asarray(counts_filtered.sum(axis=0)).ravel() == 0).sum())
+    _tell(verbose, FILTERED_LINE.format(filtered=filtered, bins=counts_filtered.shape[0]))
     normed, bias = iced.normalization.ICE_normalization(counts_filtered, max_iter=max_ice_iter, output_bias=True)
 
     return counts_filtered, normed, bias
@@ -97,13 +107,12 @@ def mds_structure(
     Args:
         normed: Normalized contact matrix
         seed: Random seed for reproducibility
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         3D coordinates array (n_bins x 3) with MDS estimate
     """
-    if verbose:
-        print("Computing initial MDS estimate...")
+    _tell(verbose, "Computing initial MDS estimate...")
 
     return mds.estimate_X(normed, random_state=np.random.RandomState(seed))
 
@@ -131,13 +140,12 @@ def refine_structure(
         alpha: Alpha parameter for statistical model
         beta: Beta parameter for statistical model
         seed: Random seed for reproducibility
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         3D coordinates array (n_bins x 3) refined with statistical model
     """
-    if verbose:
-        print(f"Estimating 3D structure using {method} model...")
+    _tell(verbose, f"Estimating 3D structure using {method} model...")
 
     if method == "poisson":
         X_refined = poisson_structure.estimate_X(
@@ -177,15 +185,14 @@ def save_coordinates_to_text(coordinates: np.ndarray, output_file: Path, verbose
     Args:
         coordinates: 3D coordinates array (n_bins x 3)
         output_file: Output file path
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         Path to the generated text file
     """
     output_file.parent.mkdir(parents=True, exist_ok=True)
     np.savetxt(output_file, coordinates)
-    if verbose:
-        print(f"Saved coordinates to {output_file}")
+    _tell(verbose, f"Saved coordinates to {output_file}")
 
     return output_file
 
@@ -217,7 +224,7 @@ def build_3d_structure(
         max_ice_iter: Maximum iterations for ICE normalization
         seed: Random seed for reproducibility
         mds_only: If True, use only MDS estimate without negative binomial refinement
-        verbose: Whether to print progress messages
+        verbose: Whether to log progress at INFO (else at DEBUG)
 
     Returns:
         Path to the final multi-chain PDB file

@@ -1,0 +1,73 @@
+{#- pyastis's page of the report of a run, on chromokit's report kit
+    (pyastis.report.write_report renders it). What it reads: report (the
+    sections of report.txt), tables.chromosomes, figures (plot-mds,
+    plot-refined, plot-chromosomes), and the kit's own context. -#}
+{% extends "_report/base.html.j2" %}
+{% import "_report/macros.html.j2" as kit %}
+{% set contact_map = report.contact_map %}
+{% set run = report.run %}
+{% set refined = report.refined if "refined" in report else none %}
+{% set nav = [("structures", "Structures"), ("chromosomes", "Chromosomes")] %}
+{% set methods = {"mds": "MDS only", "poisson": "MDS, then the Poisson model", "negative_binomial": "MDS, then the negative binomial model"} %}
+
+{% macro structure_facts(section) -%}
+{{ kit.facts([
+  ("Beads", kit.number(section.beads)),
+  ("Bins without coordinates", kit.number(section.beads_without_coordinates)),
+  ("Telomeres", kit.number(section.telomeres)),
+  ("Annotated beads", kit.number(section.annotated_beads)),
+  ("Radius of gyration", kit.number(section.radius_of_gyration, 3)),
+  ("Mean bead spacing", kit.number(section.bead_distance_mean, 3)),
+]) }}
+{%- endmacro %}
+
+{% block overview %}
+<p class="cx-report__lead">The contact map of the run, and the structure it ended with: {{ methods.get(run.model, run.model) }}. Drag to turn the structure, scroll to zoom; click a chromosome in the legend to hide it.</p>
+<div class="cx-report__cards">
+  {% for card in key_numbers %}
+  {{ kit.stat(card.label, card.value, card.detail) }}
+  {% endfor %}
+</div>
+{{ kit.plot("plot-refined" if refined else "plot-mds", ("The refined structure" if refined else "The MDS structure") ~ ": each chromosome a line through its beads, the telomeres in yellow, the annotated beads in red") }}
+{% endblock %}
+
+{% block sections %}
+<section id="structures" class="cx-report__section">
+  <h2>Structures</h2>
+  <p class="cx-report__lead">The structures of the run, as their PDB files hold them: the beads with coordinates, the bins without (left out by the filter), and their geometry, in the structure's own units, which are arbitrary: the radius of gyration, and the mean bead spacing, the distance between the beads of consecutive bins of a chromosome.</p>
+  <h3>MDS</h3>
+  <p class="cx-report__note">Multidimensional scaling of the normalized contacts{% if refined %}, from which the refinement starts{% endif %}.</p>
+  {{ structure_facts(report.mds) if "mds" in report else "" }}
+  {% if refined %}
+  {{ kit.plot("plot-mds", "The MDS structure") }}
+  <h3>Refined: {{ refined.method | replace("_", " ") }}</h3>
+  <p class="cx-report__note">The MDS structure, fitted to the raw contacts by the {{ refined.method | replace("_", " ") }} model of PASTIS (alpha {{ run.alpha | value("alpha") }}, beta {{ run.beta | value("beta") }}).</p>
+  {{ structure_facts(refined) }}
+  {% endif %}
+  <h3>Contact map</h3>
+  {{ kit.facts([
+    ("Bins", kit.number(contact_map.bins)),
+    ("Chromosomes", kit.number(contact_map.chromosomes)),
+    ("Contacts", kit.number(contact_map.contacts)),
+    ("Filtered bins", kit.number(contact_map.filtered_bins) ~ (" (" ~ kit.number(contact_map.filtered_pct, 1) ~ "%)" if contact_map.filtered_pct is not none else "")),
+    ("Input", run.input | value("input")),
+    ("Resolution", (kit.number(run.resolution) ~ " bp") if run.resolution is number else "as the file is"),
+    ("Region", run.region or "the whole genome"),
+  ]) }}
+  {% if report.report.log is none %}
+  <p class="cx-report__note">No log of the run beside its structures: the numbers that only the log holds, and the run's parameters, are NA.</p>
+  {% endif %}
+</section>
+
+<section id="chromosomes" class="cx-report__section">
+  <h2>Chromosomes</h2>
+  <p class="cx-report__lead">Each chromosome, a chain of the PDB files: its bins, and in each structure its beads and their radius of gyration. Click a column to sort it.</p>
+  {{ kit.plot("plot-chromosomes", "Radius of gyration of each chromosome") }}
+  {{ kit.table("table-chromosomes", tables.chromosomes, columns.chromosomes, labels={
+    "mds_beads": "MDS beads",
+    "mds_radius_of_gyration": "MDS radius of gyration",
+    "refined_beads": "Refined beads",
+    "refined_radius_of_gyration": "Refined radius of gyration",
+  }, file=sample ~ "_chromosomes.csv", placeholder="Filter the chromosomes") }}
+</section>
+{% endblock %}

@@ -30,6 +30,10 @@ pyastis pipeline data/7E45DD.mcool out -r 16000 -R chrXVI:1-600000 \
 pyastis view out.poisson.pdb figure.png
 ```
 
+The run leaves its structures as PDB files, its log, and its report:
+`out.report.html`, with the structures in 3D, and a row for
+[MultiQC](https://multiqc.info).
+
 ## Documentation
 
 <https://js2264.github.io/pyastis/>: [installation](https://js2264.github.io/pyastis/installation/),
