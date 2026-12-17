@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pyastis.cli import cli
 
 
@@ -134,6 +136,11 @@ class TestPipelineCLI:
                 cli, ["pipeline", str(toy_cool_file), "test_output", "--seed", "42", "-R", "chrI:0-120000"]
             )
             assert result.exit_code == 0
+            # The default method, negative_binomial: the MDS structure and the refined one.
+            assert Path("test_output.mds.pdb").exists()
+            assert Path("test_output.nb.pdb").exists()
+            assert Path("test_output.nb.txt").exists()
+            assert "test_output.nb.pdb" in result.output
 
     def test_pipeline_mcool(self, toy_mcool_file, cli_runner, temp_dir):
         """Test pipeline with mcool file."""
@@ -150,6 +157,8 @@ class TestPipelineCLI:
                 cli, ["pipeline", str(toy_cool_file), "test_output", "--mds-only", "--seed", "42", "-R", "chrI:0-120000"]
             )
             assert result.exit_code == 0
+            assert Path("test_output.mds.pdb").exists()
+            assert not list(Path().glob("test_output.nb.*"))
 
     def test_pipeline_with_region(self, toy_mcool_file, cli_runner, temp_dir):
         """Test pipeline with specific genomic region."""
@@ -168,6 +177,8 @@ class TestPipelineCLI:
             )
             print(result.exit_code)
             assert result.exit_code == 0
+            for name in ["matrix.txt", "bins.bed", "mds.txt", "nb.txt", "mds.pdb", "nb.pdb"]:
+                assert Path(f"test_output.{name}").exists(), name
 
     def test_pipeline_with_annotation(self, toy_cool_file, cli_runner, temp_dir, mock_annotation_bed):
         """Test pipeline with annotation file."""
@@ -214,6 +225,8 @@ class TestPipelineCLI:
             )
             print(result.output)
             assert result.exit_code == 0
+            assert Path("test_output.poisson.pdb").exists()
+            assert "MDS + poisson" in result.output
 
     def test_pipeline_NB(self, toy_cool_file, cli_runner, temp_dir):
         """Test pipeline with custom optimization parameters."""
@@ -238,6 +251,8 @@ class TestPipelineCLI:
             )
             print(result.output)
             assert result.exit_code == 0
+            assert Path("test_output.mds.pdb").exists()
+            assert Path("test_output.nb.pdb").exists()
 
     def test_pipeline_missing_file(self, cli_runner, temp_dir):
         """Test pipeline with missing input file."""

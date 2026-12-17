@@ -8,6 +8,10 @@ from pastis import dispersion
 from pastis.optimization import mds, negative_binomial_structure, poisson_structure
 from scipy import sparse
 
+#: The suffix of each method's refined coordinates, and of every file made from
+#: them: <prefix>.nb.txt and <prefix>.nb.pdb, <prefix>.poisson.txt and <prefix>.poisson.pdb.
+METHOD_SUFFIXES = {"negative_binomial": "nb", "poisson": "poisson"}
+
 
 def load_contact_data(matrix_file: Path, bed_file: Path, verbose: bool = True) -> tuple[sparse.coo_matrix, np.ndarray]:
     """
@@ -220,7 +224,7 @@ def build_3d_structure(
     """
     output_file = Path(output_prefix)
 
-    if method not in ["poisson", "negative_binomial"]:
+    if method not in METHOD_SUFFIXES:
         raise ValueError("Model must be either 'poisson' or 'negative_binomial'")  # pragma: no cover
 
     counts, lengths = load_contact_data(matrix_file, bed_file, verbose)
@@ -242,8 +246,7 @@ def build_3d_structure(
             seed,
             verbose,
         )
-        suff = ".nb.txt" if method == "negative_binomial" else ".poisson.txt"
-        coordinates_refined_file = output_file.with_suffix(suff)
+        coordinates_refined_file = output_file.with_suffix(f".{METHOD_SUFFIXES[method]}.txt")
         save_coordinates_to_text(coordinates_refined, coordinates_refined_file, verbose)
         return coordinates_mds_file, coordinates_refined_file
 

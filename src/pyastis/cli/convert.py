@@ -89,5 +89,3 @@ def convert(
         click.echo(f"Final annotated bins file: {out_txt}\n")
         click.echo("\n🔬 To visualize your chromosome structure:")
         click.echo(f"  pyastis view {out_pdb} figure.png")
-        click.echo(f"  pyastis visualize {out_pdb}")
-        click.echo("  pyastis view-info  # Check PyMOL setup")

@@ -6,6 +6,7 @@ from pathlib import Path
 import click
 import cloup
 
+from ..pastis3d import METHOD_SUFFIXES
 from .convert import convert
 from .model import model
 from .parse import parse
@@ -125,12 +126,14 @@ def pipeline(
     Output files:
 
         <output_prefix>.mds.pdb: PDB from MDS coordinates
-        <output_prefix>.<method>.pdb: PDB from refined coordinates (if not --mds-only)
+        <output_prefix>.nb.pdb or .poisson.pdb: PDB from refined coordinates (if not --mds-only)
 
     Use --method to choose between 'poisson' or 'negative_binomial' statistical models.
     Use --keep-intermediate to preserve matrix.txt, bins.bed, and coordinate files.
     """
     verbose = not quiet
+    # The refined structure's files: <prefix>.nb.* or <prefix>.poisson.*, as model writes them.
+    suffix = METHOD_SUFFIXES[method]
 
     if verbose:
         click.echo("🧬 Starting pyastis pipeline...")
@@ -141,7 +144,7 @@ def pipeline(
         if resolution:
             click.echo(f"  Resolution: {resolution}")
         click.echo(f"  Method: {method}")
-        mode = "MDS-only" if mds_only else f"MDS + {model}"
+        mode = "MDS-only" if mds_only else f"MDS + {method}"
         click.echo(f"  Mode: {mode}")
 
     # Create temporary directory for intermediate files
@@ -192,7 +195,7 @@ def pipeline(
 
         # Check which coordinate files were generated
         coords_mds_file = coords_prefix.with_suffix(".mds.txt")
-        coords_method_file = coords_prefix.with_suffix(f".{method}.txt")
+        coords_method_file = coords_prefix.with_suffix(f".{suffix}.txt")
 
         if not coords_mds_file.exists():
             raise click.ClickException("Model step failed to generate MDS coordinates")  # pragma: no cover
@@ -219,7 +222,7 @@ def pipeline(
                 convert,
                 coordinates_file=str(coords_method_file),
                 bed_file=str(bed_file),
-                output_prefix=str(Path(output_prefix).with_suffix(f".{method}")),
+                output_prefix=str(Path(output_prefix).with_suffix(f".{suffix}")),
                 annotations=annotations,
                 quiet=quiet,
             )
@@ -237,7 +240,7 @@ def pipeline(
             # Copy coordinate files
             shutil.copy2(coords_mds_file, final_prefix.with_suffix(".mds.txt"))
             if coords_method_file.exists():
-                shutil.copy2(coords_method_file, final_prefix.with_suffix(f".{method}.txt"))  # pragma: no cover
+                shutil.copy2(coords_method_file, final_prefix.with_suffix(f".{suffix}.txt"))
 
             if verbose:
                 click.echo("📁 Intermediate files preserved")
@@ -247,7 +250,7 @@ def pipeline(
         click.echo("📄 Output files:")
         click.echo(f"  {Path(output_prefix).with_suffix('.mds.pdb')}")
         if not mds_only:
-            click.echo(f"  {Path(output_prefix).with_suffix(f'.{method}.pdb')}")
+            click.echo(f"  {Path(output_prefix).with_suffix(f'.{suffix}.pdb')}")
 
         if keep_intermediate:
             click.echo("📁 Intermediate files:")
@@ -255,4 +258,4 @@ def pipeline(
             click.echo(f"  {Path(output_prefix).with_suffix('.bins.bed')}")
             click.echo(f"  {Path(output_prefix).with_suffix('.mds.txt')}")
             if not mds_only:
-                click.echo(f"  {Path(output_prefix).with_suffix(f'.{method}.txt')}")
+                click.echo(f"  {Path(output_prefix).with_suffix(f'.{suffix}.txt')}")

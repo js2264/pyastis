@@ -96,7 +96,7 @@ def model(
     Output files:
 
         <output_prefix>.mds.txt: MDS coordinates
-        <output_prefix>.<method>.txt: Refined coordinates (if not --mds-only)
+        <output_prefix>.nb.txt or .poisson.txt: Refined coordinates (if not --mds-only)
 
     Use --method to choose between 'poisson' or 'negative_binomial' statistical models.
     Use --mds-only for faster computation with MDS estimate only.
