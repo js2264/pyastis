@@ -6,13 +6,32 @@ import logging
 from pathlib import Path
 
 import click
-import pymol
-from pymol import cmd
 
 from ..log import configure
 from .options import quiet_option
 
 logger = logging.getLogger(__name__)
+
+
+def load_pymol():
+    """PyMOL, imported when an image is rendered, not with the command line:
+    every other command runs without it.
+
+    Raises:
+        click.ClickException: When PyMOL cannot be imported, saying why. On
+            macOS, pymol-open-source's wheels for Python 3.10 (3.2.0a0) look
+            for their libraries (libpng…) in the environment that built them.
+    """
+    try:
+        import pymol
+        from pymol import cmd
+    except ImportError as error:
+        raise click.ClickException(
+            f"PyMOL cannot be loaded, and `pyastis view` renders with it: {error}. "
+            "On macOS, pymol-open-source's wheels for Python 3.10 cannot load their libraries: "
+            "use Python 3.11 or newer."
+        ) from error
+    return pymol, cmd
 
 
 def _tell(verbose: bool, message: str) -> None:
@@ -64,9 +83,10 @@ def generate_pymol_image(
     Returns:
         True if successful, False otherwise
     """
+    pymol, cmd = load_pymol()
     _tell(verbose, "Initializing PyMOL...")
     # pymol reads pymol_argv when it launches, an attribute its module does not declare.
-    pymol.pymol_argv = ["pymol", "-c"]  # ty: ignore[missing-attribute]
+    pymol.pymol_argv = ["pymol", "-c"]
     pymol.finish_launching()
     cmd.delete("all")
 

@@ -32,6 +32,9 @@ follow [semantic versioning](https://semver.org).
   prints its PyMOL commands on stdout.
 - `pyastis view` refuses a width, a height or a resolution below 1 as a usage
   error (exit code 2), where it printed an error and exited with 0.
+- PyMOL is loaded by `pyastis view` alone, not by every command. On macOS with
+  Python 3.10, where pymol-open-source's wheels cannot load their libraries,
+  every command but `view` now works, and `view` says why it cannot.
 - Python 3.9 is no longer supported.
 - Every dependency has a floor, the oldest version the tests pass with: numpy
   2.0 (which pymol-open-source requires), pandas 2.2.2, scipy 1.13, cooler

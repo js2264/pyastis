@@ -150,7 +150,9 @@ pyastis convert out.poisson.txt pre.bins.bed out.poisson --annotations data/S288
 ### `view` { #view }
 
 `pyastis view PDB_FILE OUTPUT_FILE`: renders a PDB file to a PNG image with
-PyMOL, the telomeres in yellow and the centromeres in red.
+PyMOL, the telomeres in yellow and the centromeres in red. It is the only
+command that loads PyMOL, which cannot be loaded on macOS with Python 3.10
+(see [Installation](installation.md#what-it-needs)).
 
 | Option | Default | Description |
 |---|---|---|

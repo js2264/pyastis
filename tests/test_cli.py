@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 from pyastis.cli import cli
@@ -301,6 +302,18 @@ class TestViewCLI:
 
             # May fail if PyMOL not available, but test CLI structure
             assert result.exit_code in [0, 1]
+
+    def test_view_without_pymol(self, cli_runner, tmp_path, monkeypatch):
+        """Without PyMOL (macOS and Python 3.10), every other command runs, and
+        view says why it cannot."""
+        monkeypatch.setitem(sys.modules, "pymol", None)
+        assert cli_runner.invoke(cli, ["--help"]).exit_code == 0
+        pdb_file = tmp_path / "structure.pdb"
+        pdb_file.write_text("END\n")
+        result = cli_runner.invoke(cli, ["view", str(pdb_file), str(tmp_path / "figure.png")])
+        assert result.exit_code == 1
+        assert "PyMOL cannot be loaded" in result.output
+        assert not (tmp_path / "figure.png").exists()
 
     def test_view_missing_pdb(self, cli_runner, temp_dir):
         """Test view with missing PDB file."""

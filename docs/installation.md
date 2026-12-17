@@ -31,7 +31,10 @@ pyastis runs on Linux (x86-64) and macOS, with Python 3.10 or newer.
   it.
 - **PyMOL**, which `pyastis view` renders with, comes from PyPI as
   `pymol-open-source`. It has wheels for Linux on x86-64 (glibc 2.35 or newer,
-  as on Ubuntu 22.04) and for macOS, but none for Linux on arm64.
+  as on Ubuntu 22.04) and for macOS, but none for Linux on arm64. On macOS,
+  its wheels for Python 3.10 cannot load their libraries: there, `view` says
+  so and stops, and every other command works. Use Python 3.11 or newer to
+  render images on macOS.
 - **On Python 3.12 and newer,** pyastis also installs setuptools, since pastis
   imports `distutils`, which Python 3.12 removed, and it holds scipy below
   1.18, since pastis calls an argument of scipy that 1.18 removed.

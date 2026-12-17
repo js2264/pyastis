@@ -24,15 +24,14 @@ entry_point: pyastis.cli:cli
 formats_page: formats.md
 gpu: false
 image: false
-install_run: 'cli pyastis pipeline data/7E45DD.mcool "$RUNNER_TEMP/run/out" -r 16000
-    -R chrXVI:1-600000 --method poisson --seed 1 --annotations data/S288c_centromeres.bed
-
-    cli pyastis view "$RUNNER_TEMP/run/out.poisson.pdb" "$RUNNER_TEMP/run/out.poisson.png"
-    --width 800 --height 600
-
-    ls "$RUNNER_TEMP"/run/out.poisson.pdb "$RUNNER_TEMP"/run/out.poisson.png
-
-    '
+install_run: |
+    cli pyastis pipeline data/7E45DD.mcool "$RUNNER_TEMP/run/out" -r 16000 -R chrXVI:1-600000 --method poisson --seed 1 --annotations data/S288c_centromeres.bed
+    ls "$RUNNER_TEMP"/run/out.poisson.pdb "$RUNNER_TEMP"/run/out.report.html "$RUNNER_TEMP"/run/out.pyastis_*.log
+    # Not on macOS with Python 3.10: pymol-open-source's wheels there cannot load their libraries.
+    if [ "$RUNNER_OS" != macOS ] || "$RUNNER_TEMP/venv/bin/python" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+      cli pyastis view "$RUNNER_TEMP/run/out.poisson.pdb" "$RUNNER_TEMP/run/out.poisson.png" --width 800 --height 600
+      ls "$RUNNER_TEMP"/run/out.poisson.png
+    fi
 install_source_builds:
     '*':
     - pastis
