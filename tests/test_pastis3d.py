@@ -80,23 +80,31 @@ class TestICENormalization:
 class TestBuild3DStructure:
     """Test 3D structure building functionality."""
 
-    def test_build_3d_structure_mds_only(self, mock_matrix_file, mock_bed_file):
+    def test_build_3d_structure_mds_only(self, mock_matrix_file, mock_bed_file, temp_dir):
         """Test MDS-only 3D structure building."""
-        coords, _ = build_3d_structure(mock_matrix_file, mock_bed_file, "out", mds_only=True, seed=42, verbose=False)
+        coords, _ = build_3d_structure(
+            mock_matrix_file, mock_bed_file, str(temp_dir / "out"), mds_only=True, seed=42, verbose=False
+        )
         assert isinstance(coords, PosixPath)
 
-    def test_build_3d_structure_with_optimization(self, mock_matrix_file, mock_bed_file):
+    def test_build_3d_structure_with_optimization(self, mock_matrix_file, mock_bed_file, temp_dir):
         """Test 3D structure building with optimization."""
         coords, coords2 = build_3d_structure(
-            mock_matrix_file, mock_bed_file, "out", mds_only=False, method="negative_binomial", seed=42, verbose=False
+            mock_matrix_file,
+            mock_bed_file,
+            str(temp_dir / "out"),
+            mds_only=False,
+            method="negative_binomial",
+            seed=42,
+            verbose=False,
         )
         assert isinstance(coords, PosixPath)
         assert isinstance(coords2, PosixPath)
 
-    def test_build_3d_structure_with_optimization2(self, mock_matrix_file, mock_bed_file):
+    def test_build_3d_structure_with_optimization2(self, mock_matrix_file, mock_bed_file, temp_dir):
         """Test 3D structure building with optimization."""
         coords, coords2 = build_3d_structure(
-            mock_matrix_file, mock_bed_file, "out", mds_only=False, method="poisson", seed=42, verbose=False
+            mock_matrix_file, mock_bed_file, str(temp_dir / "out"), mds_only=False, method="poisson", seed=42, verbose=False
         )
         assert isinstance(coords, PosixPath)
         assert isinstance(coords2, PosixPath)
