@@ -1,70 +1,37 @@
-<!-- ![Python Version from PEP 621 TOML](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fjs2264%2Fpyastis%2Frefs%2Fheads%2Fdevel%2Fpyproject.toml)
-[![PyPI - Version](https://img.shields.io/pypi/v/pyastis)](https://pypi.org/project/pyastis/)
-[![Test & Doc](https://github.com/js2264/pyastis/actions/workflows/ci.yml/badge.svg)](https://github.com/js2264/pyastis/actions/workflows/ci.yml)
-[![Codecov](https://img.shields.io/codecov/c/gh/js2264/pyastis)](https://app.codecov.io/gh/js2264/pyastis)
-[![Black](https://img.shields.io/badge/style-black-black)](https://github.com/psf/black) -->
-
 # pyastis
 
-Python package for chromosome structure analysis.
+<!-- The PyPI and Python versions badges come with the first release on PyPI (docs/installation.md says why it waits). -->
+[![CI](https://github.com/js2264/pyastis/actions/workflows/ci.yml/badge.svg)](https://github.com/js2264/pyastis/actions/workflows/ci.yml)
+[![Docs](https://github.com/js2264/pyastis/actions/workflows/docs.yml/badge.svg)](https://js2264.github.io/pyastis/)
+[![Codecov](https://codecov.io/gh/js2264/pyastis/branch/main/graph/badge.svg)](https://codecov.io/gh/js2264/pyastis)
+[![License](https://img.shields.io/badge/license-CC--BY--NC--4.0-lightgrey)](LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-## Installation
+Generate 3D chromosome structures from Hi-C contact maps with the
+[PASTIS](https://github.com/hiclib/pastis) algorithm: from a `.cool` or
+`.mcool` file to PDB files and images, in one command.
 
-### With mamba + pip
-
-```bash
-micromamba create -n pyastis -y "python<3.11"
-micromamba run -n pyastis pip install git+https://github.com/js2264/pyastis.git
-```
-
-## Usage
-
-### Pipeline command
-
-Activate your environment with `micromamba activate pyastis` or append `micromamba run -n pyastis` before each command (if using mamba to install `pyastis`). 
-
-Complete workflow in a single command: 
+## Install
 
 ```bash
-# Whole genome
-pyastis pipeline data/7E45DD.cool out --seed 1
-
-# Specific resolution
-pyastis pipeline data/7E45DD.mcool out --seed 1 -r 16000
-
-# Specific region
-pyastis pipeline data/7E45DD.mcool out --seed 1 -r 16000 -R chrXVI:1-600000 
-
-# MDS-only (faster)
-pyastis pipeline data/7E45DD.mcool out -r 16000 --mds-only
-
-# Using Poisson modeling and annotating centromeres in the output PDB
-pyastis pipeline data/7E45DD.mcool out --seed 1 -r 16000 -R chrXVI:1-600000 --method poisson --annotations data/S288c_centromeres.bed
+pip install git+https://github.com/js2264/pyastis.git
 ```
 
-### Individual commands
+pyastis is not on PyPI yet: it needs pastis 0.5.0, which is not either
+([installation](https://js2264.github.io/pyastis/installation/)).
 
-For more control, run steps separately:
+## Quick start
+
+From a clone of this repository, which holds the test data:
 
 ```bash
-# Whole genome modeled with Poisson
-pyastis parse data/7E45DD.mcool -r 16000 -o pre
-pyastis model pre.matrix.txt pre.bins.bed out --method poisson --seed 1
-pyastis convert out.poisson.txt pre.bins.bed out.poisson --annotations data/S288c_centromeres.bed
-
-# Whole genome modeled with Negative Binomial
-pyastis model pre.matrix.txt pre.bins.bed out --method negative_binomial --seed 1
-pyastis convert out.nb.txt pre.bins.bed out.nb --annotations data/S288c_centromeres.bed
-
-# Specific loci 
-pyastis parse data/7E45DD.mcool -R chrXVI:1-600000 -r 16000 -o pre
-pyastis model pre.matrix.txt pre.bins.bed out --method poisson --seed 1
-pyastis convert out.poisson.txt pre.bins.bed out.poisson
+pyastis pipeline data/7E45DD.mcool out -r 16000 -R chrXVI:1-600000 \
+    --method poisson --seed 1 --annotations data/S288c_centromeres.bed
+pyastis view out.poisson.pdb figure.png
 ```
 
-### Plotting the results
+## Documentation
 
-```bash
-pyastis view out.poisson.pdb figure.poisson.png
-pyastis view out.nb.pdb figure.nb.png
-```
+<https://js2264.github.io/pyastis/>: [installation](https://js2264.github.io/pyastis/installation/),
+[quick start](https://js2264.github.io/pyastis/quickstart/), [the command line](https://js2264.github.io/pyastis/cli/)
+and [how to cite pyastis](https://js2264.github.io/pyastis/citation/).
