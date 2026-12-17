@@ -1,10 +1,11 @@
 from pathlib import PosixPath
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 from scipy import sparse
-from unittest.mock import patch
 
-from pyastis.pastis3d import load_contact_data, build_3d_structure, normalize_contacts
+from pyastis.pastis3d import build_3d_structure, load_contact_data, normalize_contacts
 
 
 class TestLoadContactData:
@@ -71,7 +72,7 @@ class TestICENormalization:
     def test_ice_normalization_calls_iced(self, mock_ice, mock_contact_matrix):
         """Test that ICE normalization calls the iced library correctly."""
         mock_ice.return_value = (mock_contact_matrix, np.ones(5))
-        normalized, normed, bias = normalize_contacts(mock_contact_matrix, verbose=False)
+        normalized, _normed, _bias = normalize_contacts(mock_contact_matrix, verbose=False)
         mock_ice.assert_called_once()
         assert np.array_equal(normalized, mock_contact_matrix)
 
@@ -79,23 +80,31 @@ class TestICENormalization:
 class TestBuild3DStructure:
     """Test 3D structure building functionality."""
 
-    def test_build_3d_structure_mds_only(self, mock_matrix_file, mock_bed_file):
+    def test_build_3d_structure_mds_only(self, mock_matrix_file, mock_bed_file, temp_dir):
         """Test MDS-only 3D structure building."""
-        coords, _ = build_3d_structure(mock_matrix_file, mock_bed_file, "out", mds_only=True, seed=42, verbose=False)
+        coords, _ = build_3d_structure(
+            mock_matrix_file, mock_bed_file, str(temp_dir / "out"), mds_only=True, seed=42, verbose=False
+        )
         assert isinstance(coords, PosixPath)
 
-    def test_build_3d_structure_with_optimization(self, mock_matrix_file, mock_bed_file):
+    def test_build_3d_structure_with_optimization(self, mock_matrix_file, mock_bed_file, temp_dir):
         """Test 3D structure building with optimization."""
         coords, coords2 = build_3d_structure(
-            mock_matrix_file, mock_bed_file, "out", mds_only=False, method="negative_binomial", seed=42, verbose=False
+            mock_matrix_file,
+            mock_bed_file,
+            str(temp_dir / "out"),
+            mds_only=False,
+            method="negative_binomial",
+            seed=42,
+            verbose=False,
         )
         assert isinstance(coords, PosixPath)
         assert isinstance(coords2, PosixPath)
 
-    def test_build_3d_structure_with_optimization2(self, mock_matrix_file, mock_bed_file):
+    def test_build_3d_structure_with_optimization2(self, mock_matrix_file, mock_bed_file, temp_dir):
         """Test 3D structure building with optimization."""
         coords, coords2 = build_3d_structure(
-            mock_matrix_file, mock_bed_file, "out", mds_only=False, method="poisson", seed=42, verbose=False
+            mock_matrix_file, mock_bed_file, str(temp_dir / "out"), mds_only=False, method="poisson", seed=42, verbose=False
         )
         assert isinstance(coords, PosixPath)
         assert isinstance(coords2, PosixPath)

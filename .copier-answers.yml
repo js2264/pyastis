@@ -1,0 +1,83 @@
+# Changes here are overwritten by `uvx copier update`: answer again there.
+_commit: v0.3.1
+_src_path: gh:js2264/chromokit
+api_pages: package
+authors:
+-   email: jacques.serizay@pasteur.fr
+    name: Jacques Serizay
+    orcid: 0000-0002-4295-0624
+bioconda: false
+cli: click
+command: pyastis
+compiled_dependencies: true
+conda_env: ''
+copyright_holder: Jacques Serizay
+copyright_years: 2025-2026
+default_branch: main
+description: Generate 3D chromosome structures from Hi-C contact maps with the PASTIS
+    algorithm.
+distribution: pyastis
+docs_url: https://js2264.github.io/pyastis/
+docstring_style: google
+doi: ''
+entry_point: pyastis.cli:cli
+formats_page: formats.md
+gpu: false
+image: false
+install_run: |
+    cli pyastis pipeline data/7E45DD.mcool "$RUNNER_TEMP/run/out" -r 16000 -R chrXVI:1-600000 --method poisson --seed 1 --annotations data/S288c_centromeres.bed
+    ls "$RUNNER_TEMP"/run/out.poisson.pdb "$RUNNER_TEMP"/run/out.report.html "$RUNNER_TEMP"/run/out.pyastis_*.log
+    # Not on macOS with Python 3.10: pymol-open-source's wheels there cannot load their libraries.
+    if [ "$RUNNER_OS" != macOS ] || "$RUNNER_TEMP/venv/bin/python" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+      cli pyastis view "$RUNNER_TEMP/run/out.poisson.pdb" "$RUNNER_TEMP/run/out.poisson.png" --width 800 --height 600
+      ls "$RUNNER_TEMP"/run/out.poisson.png
+    fi
+install_source_builds:
+    '*':
+    - pastis
+    - iced
+    - ncls
+    - sorted-nearest
+keywords:
+- hi-c
+- 3d-genome
+- chromosome-structure
+- pastis
+- bioinformatics
+license: CC-BY-NC-4.0
+line_length: 130
+maintainers: []
+multiqc_run: |
+  cli pyastis pipeline data/7E45DD.cool "$REPORTS/chrI" -R chrI:0-230000 --method poisson --seed 1 -q
+  cli pyastis pipeline data/7E45DD.mcool "$REPORTS/chrXVI" -r 16000 -R chrXVI:1-600000 --mds-only --seed 1 -q
+multiqc_samples:
+- chrI
+- chrXVI
+next_python_apt: ''
+owner: js2264
+package: pyastis
+paper: null
+project_name: pyastis
+pypi_only: true
+python_dev: '3.13'
+python_max: '3.14'
+released: '2026-12-17'
+repository: pyastis
+ruff_version: 0.17.4
+sdist_test_data: false
+sdist_test_data_reason: data/ is 26 MB (7E45DD.mcool alone is 24 MB); the tests run
+    from a clone
+src_layout: true
+status: 3 - Alpha
+test_apt: ''
+test_data: data
+ty_required: true
+version: 0.1.0
+version_module: ''
+wheels_source_builds:
+    '*':
+    - pastis
+    - iced
+    - ncls
+    - sorted-nearest
+whitespace_exclude: ^data/

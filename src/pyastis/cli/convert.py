@@ -1,12 +1,55 @@
 """Convert 3D coordinates to PDB format."""
 
+import logging
 from pathlib import Path
 
 import cloup
-import click
 import numpy as np
 
-from ..utils import annotate_bins, mark_telomeres, coordinates_to_pdb
+from ..log import configure
+from ..utils import annotate_bins, coordinates_to_pdb, mark_telomeres
+from .options import quiet_option, verbose_option
+
+logger = logging.getLogger(__name__)
+
+
+def convert_structure(
+    coordinates_file: str | Path,
+    bed_file: str | Path,
+    output_prefix: str,
+    annotations: str | Path | None = None,
+) -> tuple[Path, Path]:
+    """Write a structure as a PDB file, and the table of its beads: what
+    `pyastis convert` does.
+
+    Returns:
+        <output_prefix>.pdb and <output_prefix>.txt.
+    """
+    logger.info("Converting 3D coordinates to PDB format...")
+    logger.debug(f"Coordinates file: {coordinates_file}")
+    logger.debug(f"BED file: {bed_file}")
+    logger.debug(f"Output prefix: {output_prefix}")
+
+    # Import bed file and mark telomeres
+    bed_df = mark_telomeres(Path(bed_file))
+
+    # Annotate from annotation file if provided
+    if annotations is not None:
+        logger.info("Annotating genomic bins from BED file...")
+        bed_df = annotate_bins(bed_df, annotation_file=Path(annotations))
+
+    # Import coordinates
+    coordinates = np.loadtxt(Path(coordinates_file))
+
+    # Convert to PDB
+    out_pdb = Path(f"{output_prefix}.pdb")
+    out_txt = Path(f"{output_prefix}.txt")
+    coordinates_to_pdb(coordinates, bed_df, out_pdb)
+    bed_df["ID"] = range(1, len(bed_df) + 1)
+    bed_df.to_csv(out_txt, sep="\t", header=True, index=False)
+
+    logger.info(f"Conversion completed: {out_pdb}, and the annotated bins in {out_txt}")
+    return out_pdb, out_txt
 
 
 @cloup.command()
@@ -20,17 +63,14 @@ from ..utils import annotate_bins, mark_telomeres, coordinates_to_pdb
 @cloup.argument("coordinates_file", type=cloup.Path(exists=True, dir_okay=False))
 @cloup.argument("bed_file", type=cloup.Path(exists=True, dir_okay=False))
 @cloup.argument("output_prefix", type=cloup.Path(exists=False, dir_okay=False))
-@cloup.option(
-    "--quiet",
-    "-q",
-    is_flag=True,
-    help="Suppress progress messages",
-)
+@verbose_option
+@quiet_option
 def convert(
     coordinates_file,
     bed_file,
     annotations,
     output_prefix,
+    verbose,
     quiet,
 ):
     """
@@ -52,42 +92,6 @@ def convert(
 
         <output_prefix>.pdb: Final multi-chromosome PDB
     """
-    verbose = not quiet
-
-    if verbose:
-        click.echo(f"Converting 3D coordinates to PDB format...")
-        click.echo(f"Coordinates file: {coordinates_file}")
-        click.echo(f"BED file: {bed_file}")
-        click.echo(f"Output prefix: {output_prefix}")
-
-    # Import bed file and mark telomeres
-    bed_df = mark_telomeres(Path(bed_file), verbose)
-
-    # Annotate from annotation file if provided
-    if annotations is not None:
-        if verbose:
-            click.echo(f"Annotating genomic bins from BED file...")
-        bed_df = annotate_bins(
-            bed_df,
-            annotation_file=Path(annotations),
-            verbose=verbose,
-        )
-
-    # Import coordinates
-    coordinates = np.loadtxt(Path(coordinates_file))
-
-    # Convert to PDB
-    out_pdb = Path(f"{output_prefix}.pdb")
-    out_txt = Path(f"{output_prefix}.txt")
-    _ = coordinates_to_pdb(coordinates, bed_df, out_pdb, verbose)
-    bed_df["ID"] = range(1, len(bed_df) + 1)
-    bed_df.to_csv(Path(out_txt), sep="\t", header=True, index=False)
-
-    if verbose:
-        click.echo(f"\n✅ Conversion completed successfully!")
-        click.echo(f"Final multi-chain PDB file: {out_pdb}")
-        click.echo(f"Final annotated bins file: {out_txt}\n")
-        click.echo(f"\n🔬 To visualize your chromosome structure:")
-        click.echo(f"  pyastis view {out_pdb} figure.png")
-        click.echo(f"  pyastis visualize {out_pdb}")
-        click.echo(f"  pyastis view-info  # Check PyMOL setup")
+    configure(verbose, quiet)
+    out_pdb, _ = convert_structure(coordinates_file, bed_file, output_prefix, annotations=annotations)
+    logger.info(f"To visualize the structure: pyastis view {out_pdb} figure.png")

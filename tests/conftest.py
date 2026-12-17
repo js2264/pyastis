@@ -1,11 +1,12 @@
+import shutil
+import tempfile
 from pathlib import Path
-import pytest
+
 import numpy as np
 import pandas as pd
-import tempfile
-import shutil
-from scipy import sparse
+import pytest
 from click.testing import CliRunner
+from scipy import sparse
 
 
 @pytest.fixture

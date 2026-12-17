@@ -1,0 +1,21 @@
+name: Dependency review
+
+# What a pull request changes in the dependencies, as GitHub's dependency
+# graph reads pyproject.toml and uv.lock: the check fails when a version that
+# the pull request adds has a known vulnerability (CONVENTIONS.md § 19). It
+# needs the repository's dependency graph (Settings, Advanced Security), free
+# for a public repository; without it, GitHub's API answers 403 and the check
+# fails.
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@v5

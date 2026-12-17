@@ -1,0 +1,5 @@
+# Commits that only reformat, which `git blame` skips
+# (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# style: format and lint with ruff (ruff format, and its safe fixes)
+dea243865342eba2cc406997fa92168986555731

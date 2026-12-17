@@ -1,0 +1,51 @@
+name: Dependabot auto-merge
+
+# Turns on GitHub's auto-merge for Dependabot's grouped pull request of uv's
+# minor and patch updates (CONVENTIONS.md § 7), and only where a ruleset
+# requires checks on the branch it merges into: GitHub then merges it once
+# those checks pass. `gh pr merge --auto` merges at once a pull request that
+# nothing blocks, before CI has run, so without such a ruleset the pull
+# request waits for a review.
+
+on: pull_request
+
+permissions: {}
+
+jobs:
+  enable-automerge:
+    name: Enable auto-merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The pull request's author, not github.actor: a re-run started by a person
+    # behaves the same way.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Dependabot's metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Auto-merge for uv's minor and patch group, under a ruleset's checks
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'uv' &&
+          steps.metadata.outputs.dependency-group == 'uv-minor-and-patch' &&
+          steps.metadata.outputs.update-type != 'version-update:semver-major'
+        run: |
+          # The active rules on the base branch, from the repository's rulesets
+          # and the organisation's. A failed call stops here, merging nothing.
+          required=$(gh api "repos/$REPO/rules/branches/$BASE" \
+            --jq '[.[] | select(.type == "required_status_checks")] | length')
+          if [ "$required" -eq 0 ]; then
+            echo "::notice::No ruleset requires checks on $BASE: this pull request waits for a review."
+            exit 0
+          fi
+          gh pr merge --auto --squash "$PR_URL"
+        env:
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

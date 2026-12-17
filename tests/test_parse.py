@@ -1,17 +1,18 @@
-import pytest
 from pathlib import Path
-from click.testing import CliRunner
+
 from pyastis.cli import cli
 
 
 class TestParseCLI:
     """Test the parse CLI command."""
 
-    def test_parse_cool(self, toy_data_dir, cli_runner):
+    def test_parse_cool(self, toy_data_dir, cli_runner, temp_dir):
         """Test parsing a .cool file."""
         coolf = Path.joinpath(toy_data_dir, "7E45DD.cool")
-        result = cli_runner.invoke(cli, ["parse", str(coolf)])
-        assert result.exit_code == 0
+        # Its outputs go in the working directory: a temporary one.
+        with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
+            result = cli_runner.invoke(cli, ["parse", str(coolf)])
+            assert result.exit_code == 0
 
     def test_parse_mcool(self, toy_data_dir, cli_runner, temp_dir):
         """Test parsing a .mcool file with specific resolution."""

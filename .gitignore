@@ -1,34 +1,48 @@
+# CONVENTIONS.md § 17: the standard Python list, then the repository's own
+# outputs. Never uv.lock or .python-version, which are committed.
+
 # Python
 __pycache__/
 *.py[cod]
+*.so
 *.egg-info/
-dist/
+.eggs/
 build/
+dist/
+.venv/
 
-# Virtual environment
-venv/
-env/
-.env
-
-# Testing & Coverage
+# Tests and coverage
 .pytest_cache/
 .coverage
+.coverage.*
 coverage.xml
 htmlcov/
-.tox/
+.ruff_cache/
+.mypy_cache/
 
-# IDE
+# The documentation site, as zensical builds it, and its cache, which a
+# .gitignore of its own hides from git but not from the sdist's builder
+/site/
+/.cache/
+
+# Editors and systems
 .vscode/
 .idea/
-*.swp
 .DS_Store
 
-# Data and outputs
-output/
-results/
-*.bed
-*.pdb
-*.pse
-*.txt
-*.log
-!data/*
+# Instructions for coding agents are AGENTS.md, and nothing else
+# (CONVENTIONS.md § 21): a personal CLAUDE.md holding `@AGENTS.md` stays out.
+CLAUDE.md
+CLAUDE.local.md
+
+# The repository's own outputs
+# (what the commands write when run from the root, as the examples do)
+/*.matrix.txt
+/*.bins.bed
+/*.mds.txt
+/*.nb.txt
+/*.poisson.txt
+/*.pdb
+/*.pse
+/*.png
+/*.log

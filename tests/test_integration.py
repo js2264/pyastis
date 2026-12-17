@@ -1,12 +1,11 @@
-import pytest
+from unittest.mock import patch
+
 import numpy as np
 import pandas as pd
-from pathlib import Path
-from click.testing import CliRunner
-from unittest.mock import patch, MagicMock
+import pytest
 
+from pyastis import pastis3d
 from pyastis.cli import cli
-from pyastis import pastis3d, utils
 
 
 class TestEndToEndWorkflow:
@@ -84,7 +83,8 @@ class TestEndToEndWorkflow:
                 # Step 3: Convert (if model succeeded)
                 if model_result.exit_code == 0:
                     convert_result = cli_runner.invoke(
-                        cli, ["convert", "modeled.mds.txt", "parsed.bins.bed", "final.pdb"]  # or .nb.txt depending on method
+                        cli,
+                        ["convert", "modeled.mds.txt", "parsed.bins.bed", "final.pdb"],  # or .nb.txt depending on method
                     )
 
                     assert isinstance(convert_result.exit_code, int)
@@ -130,7 +130,7 @@ class TestErrorHandlingIntegration:
         # This should handle the mismatch gracefully
         with patch("iced.io.load_lengths", return_value=np.array([50000])):
             try:
-                matrix, lengths = pastis3d.load_contact_data(matrix_file, bed_file, verbose=False)
+                matrix, _lengths = pastis3d.load_contact_data(matrix_file, bed_file, verbose=False)
                 # If successful, verify dimensions
                 assert matrix.shape[0] == matrix.shape[1]
             except (ValueError, IndexError):

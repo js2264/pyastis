@@ -1,6 +1,6 @@
-import pytest
+import sys
 from pathlib import Path
-from click.testing import CliRunner
+
 from pyastis.cli import cli
 
 
@@ -137,6 +137,11 @@ class TestPipelineCLI:
                 cli, ["pipeline", str(toy_cool_file), "test_output", "--seed", "42", "-R", "chrI:0-120000"]
             )
             assert result.exit_code == 0
+            # The default method, negative_binomial: the MDS structure and the refined one.
+            assert Path("test_output.mds.pdb").exists()
+            assert Path("test_output.nb.pdb").exists()
+            assert Path("test_output.nb.txt").exists()
+            assert "test_output.nb.pdb" in result.output
 
     def test_pipeline_mcool(self, toy_mcool_file, cli_runner, temp_dir):
         """Test pipeline with mcool file."""
@@ -153,6 +158,8 @@ class TestPipelineCLI:
                 cli, ["pipeline", str(toy_cool_file), "test_output", "--mds-only", "--seed", "42", "-R", "chrI:0-120000"]
             )
             assert result.exit_code == 0
+            assert Path("test_output.mds.pdb").exists()
+            assert not list(Path().glob("test_output.nb.*"))
 
     def test_pipeline_with_region(self, toy_mcool_file, cli_runner, temp_dir):
         """Test pipeline with specific genomic region."""
@@ -171,6 +178,8 @@ class TestPipelineCLI:
             )
             print(result.exit_code)
             assert result.exit_code == 0
+            for name in ["matrix.txt", "bins.bed", "mds.txt", "nb.txt", "mds.pdb", "nb.pdb"]:
+                assert Path(f"test_output.{name}").exists(), name
 
     def test_pipeline_with_annotation(self, toy_cool_file, cli_runner, temp_dir, mock_annotation_bed):
         """Test pipeline with annotation file."""
@@ -217,6 +226,8 @@ class TestPipelineCLI:
             )
             print(result.output)
             assert result.exit_code == 0
+            assert Path("test_output.poisson.pdb").exists()
+            assert "MDS + poisson" in result.output
 
     def test_pipeline_NB(self, toy_cool_file, cli_runner, temp_dir):
         """Test pipeline with custom optimization parameters."""
@@ -241,6 +252,8 @@ class TestPipelineCLI:
             )
             print(result.output)
             assert result.exit_code == 0
+            assert Path("test_output.mds.pdb").exists()
+            assert Path("test_output.nb.pdb").exists()
 
     def test_pipeline_missing_file(self, cli_runner, temp_dir):
         """Test pipeline with missing input file."""
@@ -290,6 +303,18 @@ class TestViewCLI:
             # May fail if PyMOL not available, but test CLI structure
             assert result.exit_code in [0, 1]
 
+    def test_view_without_pymol(self, cli_runner, tmp_path, monkeypatch):
+        """Without PyMOL (macOS and Python 3.10), every other command runs, and
+        view says why it cannot."""
+        monkeypatch.setitem(sys.modules, "pymol", None)
+        assert cli_runner.invoke(cli, ["--help"]).exit_code == 0
+        pdb_file = tmp_path / "structure.pdb"
+        pdb_file.write_text("END\n")
+        result = cli_runner.invoke(cli, ["view", str(pdb_file), str(tmp_path / "figure.png")])
+        assert result.exit_code == 1
+        assert "PyMOL cannot be loaded" in result.output
+        assert not (tmp_path / "figure.png").exists()
+
     def test_view_missing_pdb(self, cli_runner, temp_dir):
         """Test view with missing PDB file."""
         with cli_runner.isolated_filesystem(temp_dir=str(temp_dir)):
@@ -324,4 +349,3 @@ class TestMainCLI:
 
 
 # Import pandas for the test that uses it
-import pandas as pd

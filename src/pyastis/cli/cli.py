@@ -2,11 +2,12 @@
 
 import cloup
 
-from ..version import __version__
-from .parse import parse
-from .model import model
+from .. import __version__
 from .convert import convert
+from .model import model
+from .parse import parse
 from .pipeline import pipeline
+from .report import report
 from .view import view
 
 
@@ -23,6 +24,7 @@ cli.add_command(parse)
 cli.add_command(model)
 cli.add_command(convert)
 cli.add_command(view)
+cli.add_command(report)
 
 
 if __name__ == "__main__":

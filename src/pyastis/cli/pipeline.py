@@ -1,15 +1,22 @@
 """Pipeline command for executing the complete pyastis workflow."""
 
-from pathlib import Path
+import logging
+import shutil
 import tempfile
-import os
+from pathlib import Path
 
-import cloup
 import click
+import cloup
 
-from .parse import parse
-from .model import model
-from .convert import convert
+from ..log import configure, end_log_file, flush_log_file, log_file_name, start_log_file
+from ..pastis3d import METHOD_SUFFIXES
+from ..report import write_report
+from .convert import convert_structure
+from .model import model_structure
+from .options import verbose_option
+from .parse import parse_cool
+
+logger = logging.getLogger(__name__)
 
 
 @cloup.command()
@@ -88,11 +95,12 @@ from .convert import convert
     is_flag=True,
     help="Keep intermediate files (matrix.txt, bins.bed, coordinates.txt)",
 )
+@verbose_option
 @cloup.option(
     "--quiet",
     "-q",
     is_flag=True,
-    help="Suppress progress messages",
+    help="Warnings and errors only on stderr: no progress messages (the log file keeps them).",
 )
 def pipeline(
     cool_file,
@@ -108,6 +116,7 @@ def pipeline(
     mds_only,
     annotations,
     keep_intermediate,
+    verbose,
     quiet,
 ):
     """
@@ -125,62 +134,24 @@ def pipeline(
 
     Output files:
 
+    \b
         <output_prefix>.mds.pdb: PDB from MDS coordinates
-        <output_prefix>.<method>.pdb: PDB from refined coordinates (if not --mds-only)
+        <output_prefix>.nb.pdb or .poisson.pdb: PDB from refined coordinates (if not --mds-only)
+        <sample>.report.txt, .report_mqc.yaml and .report.html: the report of the run
+        <sample>.pyastis_<YYYYMMDDHHMMSS>.log: the log of the run
 
     Use --method to choose between 'poisson' or 'negative_binomial' statistical models.
     Use --keep-intermediate to preserve matrix.txt, bins.bed, and coordinate files.
     """
-    verbose = not quiet
-
-    if verbose:
-        click.echo("🧬 Starting pyastis pipeline...")
-        click.echo(f"  Input: {cool_file}")
-        click.echo(f"  Output prefix: {output_prefix}")
-        if region:
-            click.echo(f"  Region: {region}")
-        if resolution:
-            click.echo(f"  Resolution: {resolution}")
-        click.echo(f"  Method: {method}")
-        mode = "MDS-only" if mds_only else f"MDS + {model}"
-        click.echo(f"  Mode: {mode}")
-
-    # Create temporary directory for intermediate files
-    with tempfile.TemporaryDirectory() as temp_dir:
-        temp_path = Path(temp_dir)
-        intermediate_prefix = temp_path / "intermediate"
-
-        # Step 1: Parse cool file
-        if verbose:
-            click.echo("\n📊 Step 1: Parsing cool file...")
-
-        # Invoke parse command
-        ctx = click.Context(parse)
-        ctx.invoke(
-            parse,
-            cool_file=cool_file,
+    configure(verbose, quiet)
+    # The log of the run, beside its outputs, from its start (CONVENTIONS.md § 11).
+    started = start_log_file(log_file_name(output_prefix), click.get_current_context(), verbose=verbose)
+    try:
+        written = run_pipeline(
+            cool_file,
+            output_prefix,
             resolution=resolution,
-            output_prefix=str(intermediate_prefix),
             region=region,
-        )
-
-        matrix_file = intermediate_prefix.with_suffix(".matrix.txt")
-        bed_file = intermediate_prefix.with_suffix(".bins.bed")
-
-        if not matrix_file.exists() or not bed_file.exists():
-            raise click.ClickException("Parse step failed to generate expected files")  # pragma: no cover
-
-        # Step 2: Model 3D structure
-        if verbose:
-            click.echo("\n🎯 Step 2: Modeling 3D structure...")
-
-        coords_prefix = temp_path / "coords"
-        ctx = click.Context(model)
-        ctx.invoke(
-            model,
-            matrix_file=str(matrix_file),
-            bed_file=str(bed_file),
-            output_prefix=str(coords_prefix),
             percentage_to_filter=percentage_to_filter,
             alpha=alpha,
             beta=beta,
@@ -188,72 +159,106 @@ def pipeline(
             seed=seed,
             method=method,
             mds_only=mds_only,
-            quiet=quiet,
+            annotations=annotations,
+            keep_intermediate=keep_intermediate,
         )
+        # The report of the run, at its end (CONVENTIONS.md § 12): it reads the log too.
+        flush_log_file()
+        written += [Path(path) for path in write_report(output_prefix)]
+    except Exception as error:
+        logger.error(f"The run stopped: {str(error) or type(error).__name__}")
+        end_log_file(started)
+        raise
+    end_log_file(started, "Structures and report written", ", ".join(str(path) for path in written))
 
-        # Check which coordinate files were generated
-        coords_mds_file = coords_prefix.with_suffix(".mds.txt")
-        coords_method_file = coords_prefix.with_suffix(f".{method}.txt")
 
+def run_pipeline(
+    cool_file: str,
+    output_prefix: str,
+    resolution: int | None = None,
+    region: str | None = None,
+    percentage_to_filter: float = 0.02,
+    alpha: float = -3,
+    beta: float = 1,
+    max_ice_iter: int = 300,
+    seed: int = 0,
+    method: str = "negative_binomial",
+    mds_only: bool = False,
+    annotations: str | None = None,
+    keep_intermediate: bool = False,
+) -> list[Path]:
+    """Parse a cool file, model its structure and write it as PDB files: what
+    `pyastis pipeline` does, but its log and its report.
+
+    Returns:
+        The PDB files written, then the intermediate files kept.
+    """
+    # The refined structure's files: <prefix>.nb.* or <prefix>.poisson.*, as model writes them.
+    suffix = METHOD_SUFFIXES[method]
+    final_prefix = Path(output_prefix)
+
+    logger.info("Starting pyastis pipeline...")
+    logger.info(f"Input: {cool_file}")
+    logger.info(f"Output prefix: {output_prefix}")
+    if region:
+        logger.info(f"Region: {region}")
+    if resolution:
+        logger.info(f"Resolution: {resolution}")
+    logger.info(f"Method: {method}")
+    logger.info(f"Mode: {'MDS-only' if mds_only else f'MDS + {method}'}")
+
+    written = []
+    # Create temporary directory for intermediate files
+    with tempfile.TemporaryDirectory() as temp_dir:
+        temp_path = Path(temp_dir)
+        intermediate_prefix = temp_path / "intermediate"
+
+        logger.info("Step 1: Parsing cool file...")
+        bed_file, matrix_file = parse_cool(
+            cool_file, resolution=resolution, output_prefix=str(intermediate_prefix), region=region
+        )
+        if not matrix_file.exists() or not bed_file.exists():
+            raise click.ClickException("Parse step failed to generate expected files")  # pragma: no cover
+
+        logger.info("Step 2: Modeling 3D structure...")
+        coords_prefix = temp_path / "coords"
+        coords_mds_file, coords_method_file = model_structure(
+            matrix_file,
+            bed_file,
+            str(coords_prefix),
+            percentage_to_filter=percentage_to_filter,
+            alpha=alpha,
+            beta=beta,
+            max_ice_iter=max_ice_iter,
+            seed=seed,
+            method=method,
+            mds_only=mds_only,
+        )
         if not coords_mds_file.exists():
             raise click.ClickException("Model step failed to generate MDS coordinates")  # pragma: no cover
 
-        # Step 3: Convert to PDB
-        if verbose:
-            click.echo("\n🧪 Step 3: Converting to PDB...")
-
-        # Convert MDS coordinates
-        ctx = click.Context(convert)
-        ctx.invoke(
-            convert,
-            coordinates_file=str(coords_mds_file),
-            bed_file=str(bed_file),
-            output_prefix=str(Path(output_prefix).with_suffix(".mds")),
-            annotations=annotations,
-            quiet=quiet,
-        )
-
-        # Convert NB coordinates if available
-        if not mds_only and coords_method_file.exists():
-            ctx = click.Context(convert)
-            ctx.invoke(
-                convert,
-                coordinates_file=str(coords_method_file),
-                bed_file=str(bed_file),
-                output_prefix=str(Path(output_prefix).with_suffix(f".{method}")),
-                annotations=annotations,
-                quiet=quiet,
+        logger.info("Step 3: Converting to PDB...")
+        pdb, _ = convert_structure(coords_mds_file, bed_file, str(final_prefix.with_suffix(".mds")), annotations=annotations)
+        written.append(pdb)
+        if coords_method_file is not None:
+            pdb, _ = convert_structure(
+                coords_method_file, bed_file, str(final_prefix.with_suffix(f".{suffix}")), annotations=annotations
             )
+            written.append(pdb)
 
         # Copy intermediate files if requested
         if keep_intermediate:
-            final_prefix = Path(output_prefix)
+            kept = [
+                (matrix_file, final_prefix.with_suffix(".matrix.txt")),
+                (bed_file, final_prefix.with_suffix(".bins.bed")),
+                (coords_mds_file, final_prefix.with_suffix(".mds.txt")),
+            ]
+            if coords_method_file is not None:
+                kept.append((coords_method_file, final_prefix.with_suffix(f".{suffix}.txt")))
+            for source, destination in kept:
+                shutil.copy2(source, destination)
+                written.append(destination)
+            logger.info(f"Intermediate files preserved: {', '.join(str(destination) for _, destination in kept)}")
 
-            # Copy matrix and bed files
-            import shutil
-
-            shutil.copy2(matrix_file, final_prefix.with_suffix(".matrix.txt"))
-            shutil.copy2(bed_file, final_prefix.with_suffix(".bins.bed"))
-
-            # Copy coordinate files
-            shutil.copy2(coords_mds_file, final_prefix.with_suffix(".mds.txt"))
-            if coords_method_file.exists():
-                shutil.copy2(coords_method_file, final_prefix.with_suffix(f".{method}.txt"))  # pragma: no cover
-
-            if verbose:
-                click.echo("📁 Intermediate files preserved")
-
-    if verbose:
-        click.echo("\n✅ Pipeline completed successfully!")
-        click.echo(f"📄 Output files:")
-        click.echo(f"  {Path(output_prefix).with_suffix('.mds.pdb')}")
-        if not mds_only:
-            click.echo(f"  {Path(output_prefix).with_suffix(f'.{method}.pdb')}")
-
-        if keep_intermediate:
-            click.echo(f"📁 Intermediate files:")
-            click.echo(f"  {Path(output_prefix).with_suffix('.matrix.txt')}")
-            click.echo(f"  {Path(output_prefix).with_suffix('.bins.bed')}")
-            click.echo(f"  {Path(output_prefix).with_suffix('.mds.txt')}")
-            if not mds_only:
-                click.echo(f"  {Path(output_prefix).with_suffix(f'.{method}.txt')}")
+    logger.info("Pipeline completed successfully!")
+    return written
