@@ -80,7 +80,11 @@ dependencies = [
 dev = [
     "bump-my-version>=1.2",
     "diff-cover>=9",
-    "pre-commit>=4",
+    # Deviation: not on Python 3.10, where pre-commit's virtualenv needs a
+    # filelock with known vulnerabilities (4.1.0, the last for 3.10; the fixes
+    # need 3.11), which the dependency review refuses. Development runs on the
+    # Python of .python-version, and CI runs pre-commit there.
+    "pre-commit>=4; python_version >= '3.11'",
     "pytest>=8",
     "pytest-cov>=6",
     "ruff>=0.17.4",
