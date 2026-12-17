@@ -1,16 +1,11 @@
-codecov:
-  notify:
-    require_ci_to_pass: no
-
+# CONVENTIONS.md § 13: two required checks, both at 80 %. Before pushing:
+#   uv run pytest                                                   # the project's figure
+#   uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=80   # the patch's
 coverage:
-  precision: 2
-  round: down
-  range: 70..100
-
   status:
     project:
       default:
-        target: 90%
-        threshold: 1%
-    patch: true
-    changes: true
+        target: 80%
+    patch:
+      default:
+        target: 80%

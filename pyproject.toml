@@ -1,132 +1,220 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+# 1.27 is the first hatchling that writes PEP 639 license metadata.
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 name = "pyastis"
-dynamic = ["version"]
-description = "Python package for chromosome structure analysis"
+version = "0.1.0"
+description = "Generate 3D chromosome structures from Hi-C contact maps with the PASTIS algorithm."
 readme = "README.md"
-requires-python = ">=3.9,<3.11"
-license = {text = "CC BY-NC 4.0"}
+requires-python = ">=3.10"
+license = "CC-BY-NC-4.0"
+license-files = ["LICENSE"]
 authors = [
-    {name = "Jacques Serizay", email = "jacques.serizay@pasteur.fr"}
+    { name = "Jacques Serizay", email = "jacques.serizay@pasteur.fr" },
 ]
+keywords = ["hi-c", "3d-genome", "chromosome-structure", "pastis", "bioinformatics"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
 ]
-
+# Every runtime dependency has a floor, and every floor a reason, the oldest
+# version the bounds job passes with (CONVENTIONS.md § 3).
 dependencies = [
+    # The development tools need 8.1.8, so the bounds job tests no older one.
+    "click>=8.1.8",
+    "cloup>=3.0",
+    # 0.10.3 is the first that allows numpy 2.
+    "cooler>=0.10.3",
+    "iced>=0.6",
+    # pymol-open-source requires numpy 2, and pandas 2.2.2 is the first built
+    # against it.
+    "numpy>=2.0",
+    "pandas>=2.2.2",
+    # Deviation (CONVENTIONS.md, "How to apply them"): pastis comes from git.
+    # PyPI's only pastis, 0.4.0 (2020), has no pastis.dispersion and no
+    # `lengths` in negative_binomial_structure.estimate_X, and no longer
+    # builds; its master is 0.5.0, never published. PyPI refuses a
+    # distribution that depends on a git URL, so pyastis cannot be uploaded
+    # until hiclib/pastis publishes 0.5.0, which then replaces this line.
     "pastis @ git+https://github.com/hiclib/pastis.git",
-    "cooler",
-    "pymol-open-source",
-    "click",
-    "cloup",
-    "pandas",
-    "pyranges",
-    "numpy",
-    "scipy", 
-    "iced",
+    # PyPI has pre-releases of pymol-open-source only: a floor that names one
+    # lets pip and uv take them. None has a wheel for Linux arm64, nor an
+    # sdist; 3.2.0a0 is the last with wheels for Python 3.10, which uv's
+    # lock, one version for every Python, needs told.
+    "pymol-open-source>=3.2.0a0; python_version >= '3.11'",
+    "pymol-open-source>=3.2.0a0,<3.2.0a0.post1; python_version < '3.11'",
+    # 0.1.3 is the first that does not import pkg_resources, which setuptools dropped.
+    "pyranges>=0.1.3",
+    # 1.13 is the first built against numpy 2. The upper bound: pastis passes
+    # `iprint` to scipy.optimize.fmin_l_bfgs_b, which scipy 1.18 removed (an
+    # issue to open in hiclib/pastis).
+    "scipy>=1.13,<1.18",
+    # pastis imports distutils (pastis/config.py), which Python 3.12 removed:
+    # setuptools puts it back (an issue to open in hiclib/pastis). 70 does,
+    # on 3.12; 60 fails there.
+    "setuptools>=70; python_version >= '3.12'",
 ]
 
 [project.optional-dependencies]
-test = [
-    "coverage[toml]",
-    "isort",
-    "python-dotenv",
-    "pytest",
-    "pytest-cov",
-    "pytest-order",
-    "ruff",
+# Optional runtime features only, never tools (CONVENTIONS.md § 2).
+
+[dependency-groups]
+# Never published (CONVENTIONS.md § 2): `uv sync` installs dev, and
+# `uv run --only-group docs …` the docs alone.
+dev = [
+    "bump-my-version>=1.2",
+    "diff-cover>=9",
+    "pre-commit>=4",
+    "pytest>=8",
+    "pytest-cov>=6",
+    "ruff>=0.17.4",
+    "ty>=0.0.38",
 ]
 docs = [
-    'autodoc',
-    'sphinx-autoapi',
-    "autodocsumm",
-    "sphinxcontrib-napoleon",
-    "m2r",
-    "recommonmark",
-    "Sphinx>=1.6",
-    "sphinx-autobuild",
-    "sphinx-click",
-    "furo",
-    "pydata-sphinx-theme",
-    "sphinx-rtd-theme",
-    "myst-parser",
-    "nbsphinx",
-    "lxml[html_clean]",
-]
-dev = [
-    "pyastis[test]",
-    "python-semantic-release",
-    "pre-commit",
-    "pylint",
-    "mypy",
-    "black",
-    "ruff",
-    "twine",
-    "ipython"
+    "zensical>=0.0.43",
+    "mkdocstrings[python]>=0.25",
 ]
 
 [project.urls]
-homepage = "https://js2264.github.io/pyastis"
-documentation = "https://js2264.github.io/pyastis"
-repository = "https://github.com/js2264/pyastis"
-changelog = "https://github.com/js2264/pyastis/blob/devel/CHANGES.md"
+Homepage = "https://github.com/js2264/pyastis"
+Documentation = "https://js2264.github.io/pyastis/"
+Repository = "https://github.com/js2264/pyastis"
+Changelog = "https://js2264.github.io/pyastis/changelog/"
+Issues = "https://github.com/js2264/pyastis/issues"
 
 [project.scripts]
 pyastis = "pyastis.cli:cli"
 
-[tool.setuptools.dynamic]
-version = {attr = "pyastis.version.__version__"}
+[tool.hatch.metadata]
+# pastis's git URL, in [project] dependencies, explains itself there.
+allow-direct-references = true
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyastis"]
 
-[tool.setuptools.package-data]
-pyastis = ["py.typed"]
-
-[tool.black]
-line-length = 130
-target-version = ['py39']
+[tool.hatch.build.targets.sdist]
+# The sources, the tests and their data, README, LICENSE, CITATION.cff and the
+# changelog: what packagers build and test from. Repository tooling and media
+# stay out.
+exclude = [
+    "/.github",
+    "/uv.lock",
+    "/.pre-commit-config.yaml",
+    "/Makefile",
+    "/AGENTS.md",
+    "/benchmarks",
+    "/docs/images",
+    # data/ is 26 MB (7E45DD.mcool alone is 24 MB); the tests run from a clone
+    "/data",
+]
 
 [tool.ruff]
 line-length = 130
-src = ["src"]
-exclude = [
-    "bench/*",
-    ".venv",
-    "__main__.py",
+target-version = "py310"
+# chromokit's report kit, linted and formatted in chromokit.
+extend-exclude = ["src/pyastis/_report"]
+
+[tool.ruff.lint]
+# An explicit list, so that upgrading ruff never changes the rules.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    "E501",  # the formatter wraps code; long strings and docstrings are allowed
 ]
-lint.ignore = ["E402", "I001", "B008", "B006"]
-lint.extend-select = [
-    "B",  # bugbear
-    "E",  # style errors
-    "F",  # pyflakes
-    "I",  # isort
-    "RUF", # ruff-specific rules
-    # "UP", # pyupgrade
-    "W",  # style  warnings
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ty.src]
+# chromokit's report kit, type-checked in chromokit.
+exclude = ["src/pyastis/_report"]
+
+[tool.pytest.ini_options]
+minversion = "8"
+testpaths = ["tests"]
+xfail_strict = true
+addopts = [
+    "-ra",
+    "--strict-config",
+    "--strict-markers",
+    "--cov=pyastis",
+    "--cov-report=term-missing",
+    "--cov-report=xml",
 ]
-lint.isort.known-first-party = ["pyastis"]
+markers = [
+    "integration: end-to-end runs of the command line on the test data",
+]
 
 [tool.coverage.run]
-source = ["pyastis"]
-omit = [
-    "tests/*",
-    "*/tests/*",
-    "test_*.py",
-    "*_test.py"
-]
+# chromokit's report kit is tested in chromokit.
+omit = ["*/pyastis/_report/*"]
 
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "return NotImplemented",
-    "raise NotImplementedError"
-]
+[tool.bumpversion]
+current_version = "0.1.0"
+# X.Y.Z, or X.Y.ZrcN for a release candidate (PEP 440). `bump minor` (or patch,
+# or major) makes the next release; `bump --new-version X.Y.Zrc1` a candidate
+# for it, `bump pre_n` the next candidate, `bump pre_l` the release itself.
+parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)(?:(?P<pre_l>rc)(?P<pre_n>\\d+))?"
+serialize = ["{major}.{minor}.{patch}{pre_l}{pre_n}", "{major}.{minor}.{patch}"]
+commit = true
+tag = true
+tag_name = "v{new_version}"
+message = "chore(release): v{new_version}"
+allow_dirty = false
+
+# A release's pre_l is final, which its version does not show: `bump minor`
+# lands there, and `bump pre_l` takes a candidate there and no further.
+[tool.bumpversion.parts.pre_l]
+values = ["rc", "final"]
+optional_value = "final"
+first_value = "final"
+
+# The package's own entries: the name anchors the search, keeping it off
+# current_version above and off the other packages of uv.lock.
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = "name = \"pyastis\"\nversion = \"{current_version}\""
+replace = "name = \"pyastis\"\nversion = \"{new_version}\""
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+search = "name = \"pyastis\"\nversion = \"{current_version}\""
+replace = "name = \"pyastis\"\nversion = \"{new_version}\""
+
+[[tool.bumpversion.files]]
+# The version the documentation's header and footer show.
+filename = "zensical.toml"
+search = 'release = "{current_version}"'
+replace = 'release = "{new_version}"'
+
+[[tool.bumpversion.files]]
+# The Unreleased entries become this version's section, under a fresh Unreleased.
+# A candidate leaves them to its release: the search then wants pre_n (1, 2...)
+# NUL characters before the heading, which no changelog has, and finding
+# nothing is no error.
+filename = "docs/changelog.md"
+regex = true
+search = "\\x00{{{new_pre_n}}}## Unreleased"
+replace = "## Unreleased\n\n## [{new_version}] - {now:%Y-%m-%d}"
+ignore_missing_version = true
+
+[[tool.bumpversion.files]]
+filename = "CITATION.cff"
+search = 'version: "{current_version}"'
+replace = 'version: "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "CITATION.cff"
+regex = true
+search = 'date-released: "\d{{4}}-\d{{2}}-\d{{2}}"'
+replace = 'date-released: "{now:%Y-%m-%d}"'

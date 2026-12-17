@@ -2,7 +2,7 @@
 
 import cloup
 
-from ..version import __version__
+from .. import __version__
 from .parse import parse
 from .model import model
 from .convert import convert

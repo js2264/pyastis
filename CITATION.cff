@@ -1,28 +1,23 @@
+# GitHub shows this file as "Cite this repository", and Zenodo reads it for
+# each release (CONVENTIONS.md § 17). bump-my-version updates version and
+# date-released.
 cff-version: 1.2.0
+message: "If you use pyastis, please cite it as below."
 type: software
-title: pyastis
-message: >-
-  Please cite this software using the metadata from "preferred-citation".
-abstract: >-
-  pyastis is a Python library for generating 3D chromosome structures 
-  from Hi-C data using the PASTIS algorithm.
+title: "pyastis"
+abstract: "Generate 3D chromosome structures from Hi-C contact maps with the PASTIS algorithm."
+version: "0.1.0"
+date-released: "2026-12-17"
 license: "CC-BY-NC-4.0"
-url: "https://js2264.github.io/pyastis"
 repository-code: "https://github.com/js2264/pyastis"
+url: "https://js2264.github.io/pyastis/"
 keywords:
-  - genomics
-  - epigenomics
-  - bioinformatics
-  - matrix
-  - sparse
+  - "hi-c"
+  - "3d-genome"
+  - "chromosome-structure"
+  - "pastis"
+  - "bioinformatics"
 authors:
-  - given-names: Jacques
-    family-names: Serizay
-    orcid: "https://orcid.org/0000-0002-4295-0624"
-preferred-citation:
-  type: software
-  title: "pyastis: a Python library for generating 3D chromosome structures from Hi-C data using the PASTIS algorithm"
-  authors:
-  - given-names: Jacques
-    family-names: Serizay
+  - family-names: "Serizay"
+    given-names: "Jacques"
     orcid: "https://orcid.org/0000-0002-4295-0624"
